@@ -18,6 +18,7 @@ from jwst_tool.certify import (
     tau_bottom_breakdown,
     thin_flux_fraction,
 )
+from jwst_tool.model_defs import S_MOLECULES
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -41,6 +42,15 @@ class RtSetup:
     config: Any
     tp_eval: Any  # None for a tabulated profile
     art_t_const: Any  # the tabulated profile on the RT grid, None for a parametric one
+
+
+def unlisted_core(cp: dict, rt: Any) -> list[str]:
+    """Return the core absorbers of the band that the RT lacks and the run's network could carry.
+
+    The sulfur-free network cannot carry the sulfur gases, so they are not reported as missing there.
+    """
+    no_carrier = S_MOLECULES if cp["network"] == "ncho" else frozenset()
+    return [m for m in rt.unlisted_core_molecules if m not in no_carrier]
 
 
 def gas_mask(chem_b: Any) -> np.ndarray:
@@ -88,7 +98,6 @@ def build_rt_setup(
         "art_pbtm_bar": profile["art_pbtm_bar"],
         "rt_integration": cp["rt_integration"],
         "p_ref_bar": cp["p_ref_bar"],
-        "omit_core_molecules": profile["omit_core_molecules"],
     }
     for k, want in echo.items():
         got = getattr(rt, k, None)
@@ -98,9 +107,10 @@ def build_rt_setup(
                 "installed vulcan-forward engine does not read this profile "
                 "key. Upgrade vulcan-forward."
             )
-    if rt.unlisted_core_molecules:
+    unlisted = unlisted_core(cp, rt)
+    if unlisted:
         log(
-            f"[fwd] WARNING: {', '.join(rt.unlisted_core_molecules)} absorb in this band and are not in the RT: "
+            f"[fwd] WARNING: {', '.join(unlisted)} absorb in this band and are not in the RT: "
             "their features are missing from this spectrum (add them under 'Extra opacity molecules')"
         )
 

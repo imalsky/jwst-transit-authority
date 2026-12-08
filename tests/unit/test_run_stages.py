@@ -288,7 +288,7 @@ def test_the_stored_entry_holds_gas_mixing_ratios_and_the_flux_its_depth_implies
         float("nan"),
         [],
     )
-    cp = {"science_mode": "emission", "chem_provider": "vulcan"}
+    cp = {"science_mode": "emission", "chem_provider": "vulcan", "network": "sncho2025"}
     out = np.load(forward._write_result({}, cp, assembly, setup, col, res), allow_pickle=False)
 
     # the condensate column carries no gas: 0.5/0.75 and 0.25/0.75, as the RT normalizes
@@ -331,7 +331,6 @@ _ECHOED = {
     "art_pbtm_bar": 7.0,
     "rt_integration": "simpson",
     "p_ref_bar": 1.0,
-    "omit_core_molecules": [],
 }
 
 
@@ -351,11 +350,12 @@ def test_an_engine_that_does_not_echo_a_setting_is_refused(wrong, monkeypatch):
         "rt_ptop_bar": 1e-7,
         "rt_integration": "simpson",
         "p_ref_bar": 1.0,
+        "network": "sncho2025",
         "rstar_rsun": 1.0,
         "science_mode": "transmission",
         "cloud_on": False,
     }
-    profile = {"art_pbtm_bar": 7.0, "omit_core_molecules": []}
+    profile = {"art_pbtm_bar": 7.0}
     tp_eval = object()  # parametric: no tabulated column to map
     if wrong is None:
         setup = spectrum.build_rt_setup(cp, profile, tp_eval, None, None, lambda: None, _quiet)

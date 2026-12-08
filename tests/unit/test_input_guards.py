@@ -285,7 +285,7 @@ def test_the_result_sums_every_retried_layer(tmp_path, monkeypatch):
     res = forward._RunResult(
         np.ones(2), np.ones(2), np.ones((0, 2)), None, None, [], {"any_outside": 0, "thermal_rows": 0}, 0.0, []
     )
-    cp = {"science_mode": "transmission", "chem_provider": "picaso"}
+    cp = {"science_mode": "transmission", "chem_provider": "picaso", "network": "sncho2025"}
     out = np.load(forward._write_result({}, cp, assembly, setup, col, res), allow_pickle=False)
     assert int(out["picaso_retried_layers"][0]) == 5
 

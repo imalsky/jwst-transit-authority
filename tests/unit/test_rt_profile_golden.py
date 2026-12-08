@@ -31,7 +31,7 @@ def test_rt_profile_common_golden_default():
     assert prof["rt_integration"] == "simpson"
     assert "opacity_mode" not in prof  # the engine removed the key: correlated-k is its only opacity path
     assert prof["molecules"] == ["H2O", "CO2", "CO", "CH4", "SO2", "NH3"]
-    assert prof["omit_core_molecules"] == []
+    assert "omit_core_molecules" not in prof  # the engine removed the key: no setting leaves a core absorber out
     assert prof["use_photo"] is True
     assert prof["use_rayleigh"] is True
     assert prof["rp_cm"] == pytest.approx(9.552527e9, rel=1e-5)
@@ -44,10 +44,10 @@ def test_rt_profile_common_golden_default():
         assert k not in prof
 
 
-def test_ncho_names_every_sulfur_core_absorber_as_left_out():
+def test_ncho_does_not_report_the_sulfur_core_absorbers_as_missing():
     """The sulfur-free network cannot carry them, so none may reach the user as a missing absorber."""
-    constants = pytest.importorskip("vulcan_forward.constants")
-    from jwst_tool import model_defs
+    from jwst_tool import spectrum
 
-    prof = chem_build.rt_profile_common(_cp(network="ncho"), SimpleNamespace(WIDE=_WIDE))
-    assert set(prof["omit_core_molecules"]) == model_defs.S_MOLECULES & set(constants.CORE_MOLECULE_BANDS_UM)
+    rt = SimpleNamespace(unlisted_core_molecules=["HCN", "H2S", "SO2", "C2H2", "OCS", "SO"])
+    assert spectrum.unlisted_core({"network": "ncho"}, rt) == ["HCN", "C2H2"]
+    assert spectrum.unlisted_core({"network": "sncho2025"}, rt) == rt.unlisted_core_molecules

@@ -103,7 +103,7 @@ def load_result(params: dict) -> dict | None:
     "<species>|<vmr>"), rate_rows_outside / rate_rows_total (the rate-law
     T-range advisory), co_bz_margin (the AD dlnCO margins, NaN when unused)
     photo_escalated (stages that needed photolysis cadence 1) and
-    unlisted_core (core absorbers of the band left out of the RT unnamed). Under
+    unlisted_core (core absorbers of the band that the RT lacks). Under
     PICASO also picaso_cert (certificate, quench levels, gravity anchor) and
     picaso_retried_layers (layer solves converged only at a shifted T). With
     Fisher requested:

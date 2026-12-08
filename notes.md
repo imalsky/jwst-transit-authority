@@ -246,8 +246,8 @@ names the code state it was measured on.
   SO2, and from 0.31.0 C2H2, OCS and SO (its notes "Opacity: correlated-k on ExoMolOP"). Through v61 a run with no
   `extra_mols` radiated five molecules. `extra_mols` may still name NH3
   (`FORMER_EXTRA_MOLECULES`): it is dropped, and an old share file loads. The warned names
-  are logged at the RT build (`unlisted_core_molecules`); the sulfur-free network names H2S,
-  OCS, SO and SO2 as left out (from v63; through v62 H2S and SO2 only). Default WASP-39 b transmission, v61 to v62: at most 44.7 ppm at
+  are logged at the RT build (`unlisted_core_molecules`); under the sulfur-free network the tool does not report H2S,
+  OCS, SO and SO2 (`spectrum.unlisted_core`; from v63, through v62 H2S and SO2 only). Default WASP-39 b transmission, v61 to v62: at most 44.7 ppm at
   2.28 um, median 1.6 ppm [M, the fixtures].
 - UV spectra: vulcan-forward refuses one that does not cover the network's photolysis
   thresholds (to 655.5 nm), which removes `sflux-epseri.txt` (115-283 nm) from the menu.

@@ -52,7 +52,6 @@ RT_NAMESPACE = [
     "art_pbtm_bar",
     "p_ref_bar",
     "rt_integration",
-    "omit_core_molecules",
     "unlisted_core_molecules",
     "nu_edges",
 ]

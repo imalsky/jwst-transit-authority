@@ -59,6 +59,7 @@ from jwst_tool.spectrum import (
     emission_spectra,
     gas_mask,
     transmission_spectra,
+    unlisted_core,
 )
 from jwst_tool.tp_tables import resolve_tp_file, stage_upload, top_extension_caveat, uploads_dir
 
@@ -432,10 +433,9 @@ def _write_result(params: dict, cp: dict, A: Any, setup: RtSetup, col: _Column, 
         # empty on the normal path. See certified_solve.
         # auto-sized U dtype: a fixed width truncates the longest label
         photo_escalated=np.array(col.escalated),
-        # Core absorbers of the band the RT leaves out without naming them
-        # (constants.CORE_MOLECULE_BANDS_UM outside REQUIRED_MOLECULES): their
-        # features are missing from the spectrum.
-        unlisted_core=np.array(list(setup.rt.unlisted_core_molecules), dtype="U8"),
+        # Core absorbers of the band that the RT lacks (constants.CORE_MOLECULE_BANDS_UM
+        # outside REQUIRED_MOLECULES): their features are missing from the spectrum.
+        unlisted_core=np.array(unlisted_core(cp, setup.rt), dtype="U8"),
     )
     if col.solved_here:
         # what SOLVED this column; exports read it, the cache key does not.

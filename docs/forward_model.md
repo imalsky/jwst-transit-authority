@@ -26,7 +26,8 @@ A "removed" spectrum zeroes that molecule's VMR in the RT only, keeping the
 structure (T, mmw): the standard nested-model comparison.
 
 What a run leaves out travels with its result, so a cache hit shows it too: ``unlisted_core`` names the core absorbers
-of the band outside the engine's required five (HCN, H2S, SO2, C2H2, OCS, SO) that the RT omits without naming them, and
+of the band outside the engine's required five (HCN, H2S, SO2, C2H2, OCS, SO) that the RT lacks (the sulfur ones are
+not named under the sulfur-free network, which cannot carry them), and
 a PICASO result carries ``picaso_retried_layers``, the layer solves that converged only at a shifted temperature, and a
 run that reads T_int without the request stating it carries ``tint_from_default`` in its payload. The GUI shows each as
 a run caveat.
