@@ -79,8 +79,8 @@ def atomic_write(path: Path, writer: Callable[[BinaryIO], Any]) -> None:
 # Pandeia backend environment (the real STScI ETC engine, PandExo's core).
 # The worker runs in its own environment; noise.run_pandeia refuses loudly if
 # the python is missing. There is exactly ONE backend, "current" = the
-# supported STScI release as a MATCHED TRIPLE (pandeia.engine == 2026.7 +
-# pandeia_data-2026.7-jwst + pandeia_psfs-2026.7-jwst), enforced by
+# supported STScI release as a MATCHED TRIPLE (pandeia.engine, pandeia_data-<release>-jwst and
+# pandeia_psfs-<release>-jwst, all at BACKEND_RELEASE), enforced by
 # `pandeia_worker._check_backend_match` and recorded in "__provenance__" and
 # the cache fingerprint. Older releases are not selectable: this release
 # neither ships nor validates their matched data triples.
@@ -543,22 +543,23 @@ def config_label(mode_key: str) -> str:
 # MIRI's advice concerns the selected ramp; NIRCam and general TSO advice
 # concern the estimated group at saturation. These notes never change the
 # worker's ramp search or its minimum group count.
-_MIRI_CALIBRATED_NGROUP = 6  # groups: STScI's guidance on MIRI ramps shorter than this
-_NIRCAM_SAT_NGROUP, _SAT_NGROUP = 4, 3  # groups: saturation earlier than this is flagged
+_MIRI_RAMP_ADVISORY_NGROUP = 6  # groups: a MIRI ramp shorter than this is flagged hard to calibrate (STScI guidance)
+_NIRCAM_SAT_ADVISORY_NGROUP = 4  # groups: NIRCam saturating before this many groups is flagged (STScI advice)
+_OTHER_SAT_ADVISORY_NGROUP = 3  # groups: any other instrument saturating before this many groups is flagged (STScI)
 
 
 def ngroup_advisory(mode_key: str, ngroup: int, sat_ngroups: float | None = None) -> str:
     """Selected-ramp and early-saturation risks, when supported by the result."""
     instrument = MODES[mode_key]["instrument"]
     notes = []
-    if instrument == "miri" and int(ngroup) < _MIRI_CALIBRATED_NGROUP:
+    if instrument == "miri" and int(ngroup) < _MIRI_RAMP_ADVISORY_NGROUP:
         notes.append(
             f"{int(ngroup)}-group ramp; STScI describes MIRI ramps with "
-            f"2-{_MIRI_CALIBRATED_NGROUP - 1} groups as very difficult to calibrate accurately"
+            f"2-{_MIRI_RAMP_ADVISORY_NGROUP - 1} groups as very difficult to calibrate accurately"
         )
     # A missing saturation estimate is not evidence of early saturation.
     if sat_ngroups is not None and np.isfinite(float(sat_ngroups)):
-        threshold = _NIRCAM_SAT_NGROUP if instrument == "nircam" else _SAT_NGROUP
+        threshold = _NIRCAM_SAT_ADVISORY_NGROUP if instrument == "nircam" else _OTHER_SAT_ADVISORY_NGROUP
         if 0 <= float(sat_ngroups) < threshold:
             notes.append(
                 f"estimated saturation at {float(sat_ngroups):.2g} groups; "

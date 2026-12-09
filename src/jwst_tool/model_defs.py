@@ -117,7 +117,7 @@ JAC_METHOD_DEFAULT = "fd"
 # Fraction of Pandeia's per-mode saturation_fullwell a ramp may reach: PandExo's default saturation level, 80 % (docs/
 # noise_and_binning.md says what that divisor is).
 SAT_LIMIT_DEFAULT = 0.80
-# Multiplier on a mode's white noise: 1 is Pandeia's noise as computed.
+# Dimensionless factor on a mode's random sigma, not on its floor: 1 leaves Pandeia's noise as computed.
 NOISE_INFLATION_DEFAULT = 1.0
 
 # Gravity anchor: the catalogue (Rp, g) pair is moved to the chemistry's anchor level, a fixed point with the profile
