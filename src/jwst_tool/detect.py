@@ -470,7 +470,7 @@ def evaluate_mode(
     t_out_s: float,
     n_transits: int,
     floor_spec: float | np.ndarray | None,
-    noise_inflation: float = 1.0,
+    noise_inflation: float = model_defs.NOISE_INFLATION_DEFAULT,
 ) -> dict:
     """Bin one instrument mode's model and noise and score it: the conditional template S/N.
 

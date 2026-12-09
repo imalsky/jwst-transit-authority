@@ -74,7 +74,7 @@ WIDGET_RANGES: dict[str, tuple[Any, ...]] = {
     # per-mode and per-parameter families; the target-uncertainty range
     # depends on the parameter's unit
     "floor": (0.0, 200.0),
-    "infl": (1.0, 3.0, 1.0),
+    "infl": (1.0, 3.0, model_defs.NOISE_INFLATION_DEFAULT),
     "tgt_K": (5.0, 500.0),
     "tgt": (0.01, 3.0),
 }
@@ -286,7 +286,7 @@ def _restore_goal(state: dict, cp: dict, goal: dict, key: KeyFn, tp_mode: str, c
         state[key(f"gp_{suffix}")] = goal_param
         if goal.get("target_prec") is not None:
             state[key(f"tgt_{goal_param}")] = float(goal["target_prec"])
-    marginalize = bool(goal.get("marginalize", True))
+    marginalize = bool(goal["marginalize"])
     state[key("marg")] = marginalize
     if marginalize and fisher:
         state[key(f"fx_{suffix}")] = [p for p in fisher if p != goal_param]

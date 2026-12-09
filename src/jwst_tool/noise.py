@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from . import binning, instruments as ins, proc as proc_mod
-from .model_defs import SAT_LIMIT_DEFAULT
+from .model_defs import NOISE_INFLATION_DEFAULT, SAT_LIMIT_DEFAULT
 
 if TYPE_CHECKING:
     from jwst_tool.tool_types import Log
@@ -485,7 +485,7 @@ def depth_error_bins(
     n_transits: int,
     floor_spec: float | np.ndarray | None,
     op: dict | None = None,
-    noise_inflation: float = 1.0,
+    noise_inflation: float = NOISE_INFLATION_DEFAULT,
 ) -> dict:
     """Return the per-bin transit-depth sigma of a worker mode result.
 
