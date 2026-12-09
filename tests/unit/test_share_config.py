@@ -286,6 +286,17 @@ def test_a_picaso_config_round_trips_on_its_own_widget_keys(kw, goal):
         assert state["n0_fp_picaso_guillot_0"] == ["lnZ", "Tirr"]
 
 
+def test_a_saved_goal_that_leaves_out_marginalize_is_refused():
+    """A constrain goal's marginalize has no default on restore: a file without it would run as marginalized."""
+    share = share_config.build_share(
+        _canon(),
+        goal=dict(goal="constrain", goal_param="lnZ", target_prec=0.1, fisher_params=["lnZ", "dlnCO"], jac_method="fd"),
+        observation=dict(modes=["nirspec_prism"], n_transits=1, star_teff=5485.0, star_logg=4.47, star_feh=0.0),
+    )
+    with pytest.raises(ValueError, match="missing entry 'marginalize'"):
+        share_config.widget_state(share, _key)
+
+
 def test_invalid_input_is_refused_before_anything_applies():
     """Fail closed: malformed files, unknown parameters, a missing uploaded
     table, an unsupported format version, and an entry the interface does
