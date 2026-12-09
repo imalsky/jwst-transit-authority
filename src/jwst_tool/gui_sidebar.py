@@ -69,6 +69,8 @@ def _disarm_reset() -> None:
 
 
 _W = share_config.WIDGET_RANGES  # widget ranges (and fixed defaults), shared
+# The free parameters a Fisher menu starts with.
+_FREE_BY_DEFAULT = ("lnZ", "dlnCO")
 
 
 def _populate_config() -> None:
@@ -338,7 +340,7 @@ def _free_parameter_section(
                     # lnKzz is not in the defaults (speed); still
                     # selectable, and dropping it tightens the remaining
                     # sigmas toward the conditional bound.
-                    default=[p for p in ("lnZ", "dlnCO") if p in avail_free],
+                    default=[p for p in _FREE_BY_DEFAULT if p in avail_free],
                     key=K(f"fx_{goal_sfx}"),
                     format_func=lambda n: fisher_mod.PARAM_LABELS[n],
                 )
@@ -350,7 +352,7 @@ def _free_parameter_section(
                     "Free parameters",
                     avail_free,
                     key=K(f"fp_{goal_sfx}"),
-                    default=[p for p in ("lnZ", "dlnCO") if p in avail_free],
+                    default=[p for p in _FREE_BY_DEFAULT if p in avail_free],
                     format_func=lambda n: fisher_mod.PARAM_LABELS[n],
                 )
             if pic:

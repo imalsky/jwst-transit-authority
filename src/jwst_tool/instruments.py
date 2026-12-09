@@ -93,8 +93,8 @@ _SUPPORTED_PANDEIA_RELEASE = "2026.7"
 JWST_TOOL_BACKEND = "current"
 BACKEND_RELEASE = _SUPPORTED_PANDEIA_RELEASE
 BACKEND_STATUS = (
-    "Pandeia 2026.7 / pandeia_data-2026.7-jwst / "
-    "pandeia_psfs-2026.7-jwst (the STScI-supported release, "
+    f"Pandeia {BACKEND_RELEASE} / pandeia_data-{BACKEND_RELEASE}-jwst / "
+    f"pandeia_psfs-{BACKEND_RELEASE}-jwst (the STScI-supported release, "
     "enforced as a matched triple)"
 )
 
@@ -123,11 +123,11 @@ def require_pandeia_python() -> str:
     )
 
 
-PANDEIA_REFDATA = os.environ.get("JWST_TOOL_PANDEIA_REFDATA", str(DATA_DIR / "pandeia_data-2026.7-jwst"))
+PANDEIA_REFDATA = os.environ.get("JWST_TOOL_PANDEIA_REFDATA", str(DATA_DIR / f"pandeia_data-{BACKEND_RELEASE}-jwst"))
 # pandeia_data >= 2026 splits the PSF library out of the refdata tree; the
 # engine reads it from $PSF_DIR. Passed to the worker, preflighted, and joins
 # the cache key.
-PANDEIA_PSF_DIR = os.environ.get("JWST_TOOL_PANDEIA_PSF_DIR", str(DATA_DIR / "pandeia_psfs-2026.7-jwst"))
+PANDEIA_PSF_DIR = os.environ.get("JWST_TOOL_PANDEIA_PSF_DIR", str(DATA_DIR / f"pandeia_psfs-{BACKEND_RELEASE}-jwst"))
 # Minimal synphot CDBS assembled for this tool: phoenix grid, 2MASS Ks
 # bandpass, CALSPEC Vega. The Vega copy is only an OFFLINE pin for the
 # tool-side synphot/stsynphot (stellar.py + the worker); the engine
@@ -543,25 +543,30 @@ def config_label(mode_key: str) -> str:
 # MIRI's advice concerns the selected ramp; NIRCam and general TSO advice
 # concern the estimated group at saturation. These notes never change the
 # worker's ramp search or its minimum group count.
+_MIRI_CALIBRATED_NGROUP = 6  # groups: STScI's guidance on MIRI ramps shorter than this
+_NIRCAM_SAT_NGROUP, _SAT_NGROUP = 4, 3  # groups: saturation earlier than this is flagged
+
+
 def ngroup_advisory(mode_key: str, ngroup: int, sat_ngroups: float | None = None) -> str:
     """Selected-ramp and early-saturation risks, when supported by the result."""
     instrument = MODES[mode_key]["instrument"]
     notes = []
-    if instrument == "miri" and int(ngroup) < 6:
+    if instrument == "miri" and int(ngroup) < _MIRI_CALIBRATED_NGROUP:
         notes.append(
             f"{int(ngroup)}-group ramp; STScI describes MIRI ramps with "
-            "2-5 groups as very difficult to calibrate accurately"
+            f"2-{_MIRI_CALIBRATED_NGROUP - 1} groups as very difficult to calibrate accurately"
         )
     # A missing saturation estimate is not evidence of early saturation.
     if sat_ngroups is not None and np.isfinite(float(sat_ngroups)):
-        threshold = 4 if instrument == "nircam" else 3
+        threshold = _NIRCAM_SAT_NGROUP if instrument == "nircam" else _SAT_NGROUP
         if 0 <= float(sat_ngroups) < threshold:
             notes.append(
                 f"estimated saturation at {float(sat_ngroups):.2g} groups; "
                 + (
-                    "STScI advises avoiding NIRCam saturation before 4 groups"
+                    f"STScI advises avoiding NIRCam saturation before {threshold} groups"
                     if instrument == "nircam"
-                    else "STScI identifies saturation before 3 groups as a risk requiring instrument-specific guidance"
+                    else f"STScI identifies saturation before {threshold} groups as a risk requiring "
+                    "instrument-specific guidance"
                 )
             )
     return "; ".join(notes)
