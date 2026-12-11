@@ -251,8 +251,8 @@ names the code state it was measured on.
   2.28 um, median 1.6 ppm [M, the fixtures].
 - UV spectra: vulcan-forward refuses one that does not cover the network's photolysis
   thresholds (to 655.5 nm), which removes `sflux-epseri.txt` (115-283 nm) from the menu.
-  The four planets shared with the sulfur survey take its system values and UV files (vulcan-retrieval
-  `runs/survey/<planet>.yaml` and `data/survey/<case>/<Case>.yaml`); from v65 those of its second campaign: R*, Mp and
+  Four registry planets took the sulfur survey's system values and UV files from its second campaign (from v65), whose
+  run files vulcan-retrieval has since deleted: R*, Mp and
   Teff from one published solution per planet and a/R* from the JWST data paper. WASP-39 b rp 9.552527e9 cm (v63-v64
   9.546962e9), g 390.12 (390.58), 0.04974 au (0.04828); HD 189733 b rp 8.113814e9 (8.105826e9), g 2174.50 (2178.79),
   0.03097 au (0.03126); HD 209458 b rp 9.994883e9 (9.986325e9), g 925.76 (927.35), 0.04892 au (0.04707), default
@@ -260,11 +260,9 @@ names the code state it was measured on.
   (0.1039), 0.05637 au (0.055). UV: WASP-39 and HD 189733 read the published files scaled by (R*_paper / R*)^2, so
   the flux at the planet is the published one (`sflux-Tsai2023_w39b.txt`, `sflux-Moses11_hd189b.txt`, shipped in
   `src/jwst_tool/stellar_flux/` with the WASP-107 proxy); HD 209458 reads the plain solar file, upstream VULCAN's
-  recipe (through v64 the solar file scaled by (6091/5772)^4, still selectable). `tests/unit/test_survey_parity.py`
-  compares
-  all four when vulcan-retrieval is beside this repo, resolving a relative UV path as
-  vulcan3 does. Not compared: the survey's HD 189733 config header gives Teff 5052 K, the
-  registry 5040 K (a comment there, not a key). The Tsai and ERS validation scripts
+  recipe (through v64 the solar file scaled by (6091/5772)^4, still selectable). The current survey uses its own UV
+  files and gravities (up to 6.5 % off the registry's, HD 209458 b), so the planner and the survey no longer share
+  planets and the test that compared them is deleted (the maintainer decided). The Tsai and ERS validation scripts
   (`rtcase.py`, `fig_rt_verification_vs_petitradtrans.py`) keep the published model's own
   R* 0.932 and radius anchor, on purpose.
 - Correlated-k over the published ExoMolOP k-tables is the only path: R = 1000, 5115

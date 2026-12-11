@@ -33,8 +33,7 @@ SFLUX_CHOICES = {
     "sflux-GJ436.txt": "GJ 436 (M2.5V, MUSCLES)",
     "sflux-GJ1214.txt": "GJ 1214 (M4.5V, MUSCLES)",
 }
-# The sulfur survey's files (vulcan-retrieval data/survey/), shipped here in stellar_flux/ so the planner and the
-# survey read the same file for the same star (tests/unit/test_survey_parity.py compares them): the WASP-39 and
+# Files from the sulfur survey's second campaign, shipped here in stellar_flux/: the WASP-39 and
 # HD 189733 spectra scaled by (R*_paper / R*_survey)^2, so the flux at the planet is the published one, and the
 # WASP-107 proxy. sflux-solar_hd209b.txt is the first survey's HD 209458 proxy, kept selectable.
 OWN_SFLUX = frozenset(
