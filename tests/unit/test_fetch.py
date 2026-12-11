@@ -226,7 +226,7 @@ def test_a_stalled_download_is_bounded_and_reported_as_that_items_failure(tmp_pa
 
 
 def test_the_manual_recipe_does_not_recommend_resuming_against_box():
-    """Notes "Do not retry": curl -C - against Box appends a restart to an oversized file that exits 0."""
+    """Notes "Approaches tried": curl -C - against Box appends a restart to an oversized file that exits 0."""
     mentions = [line for line in fetch.MANUAL.splitlines() if "-C -" in line]
     assert mentions and all("do not" in line for line in mentions)
 

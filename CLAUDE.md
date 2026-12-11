@@ -22,7 +22,7 @@ rules below, by topic section, never a dated history: put a number under the top
 read it first; open or close items in the same pass) and this file (directions only). Any other hand-written `.md` file
 goes in `docs/`; two generated or required elsewhere stay where they are (`validation/parity/outputs/REPORT.md`, the
 Space card `deploy/hf-space/README.md`). Name a notes section by its heading. Before proposing a fix or a new approach,
-read notes "Accepted limitations", "Known and deliberately untracked" and "Do not retry". Format: the `doc-upkeep`
+read notes "Accepted limitations", "Known and deliberately untracked" and "Approaches tried". Format: the `doc-upkeep`
 skill; policy: the project-root `CLAUDE.md`.
 
 ## Setup and commands

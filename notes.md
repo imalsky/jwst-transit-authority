@@ -224,7 +224,7 @@ names the code state it was measured on.
   built for R* 0.932 and g 422) under the survey's R* 0.939 and g 390.58 from v63 (390.12 from v65). It stays the default (the
   maintainer's decision): it is the published profile of this planet, it is in pressure, and the 0.75% larger star
   and 7.4% lower gravity move only the hydrostatic heights. Guillot there moved it
-  +191 ppm median at v64 ("Do not retry"). Handing VULCAN the catalogue pair puts R ~7% high and every g ~13% low. `p_ref_bar` is 1
+  +191 ppm median at v64 ("Approaches tried"). Handing VULCAN the catalogue pair puts R ~7% high and every g ~13% low. `p_ref_bar` is 1
   mbar, not tuned to the data (7.8% low against the white-light depth; Decision records).
 - Transmission dtau uses inverse-square g(r) (exojax's own profile: -51 ppm at W39b
   against +1.5 ppm); emission takes the same g(r) from v59.
@@ -798,7 +798,7 @@ Standing maintainer decisions; the measurements sit in the section named.
   carries `version`, and its all-zero transit star is not judged as a stated star: the worker and the cache paths
   re-canonicalize too, so a flag on the loader alone would refuse every custom transit run.
 - GUI copy is for an exoplanet proposer: precise terms stay, explaining prose goes,
-  caveats live in README or notes ("GUI, figures and copy", "Do not retry").
+  caveats live in README or notes ("GUI, figures and copy", "Approaches tried").
 - Capacity is one Space and its slot limit: no self-scaler, queue or overflow Space
   ("Hugging Face Space", "Ideas not adopted", "Superseded designs").
 - The photolysis-cadence escalation stays: a retry is allowed when the result records it,
@@ -949,7 +949,7 @@ Real, small, and out of todo.md by decision; nothing here changes a shipped numb
 - An in-app Space self-scaler (a new instance never serves the visitor who triggered it)
   and a run queue (it holds a session open for tens of minutes).
 
-## Do not retry
+## Approaches tried
 
 - Guillot + constant Kzz as the W39b default: ~100 K hot in the SO2 zone, Kzz low, SO2 2.1 sigma against the published 4.8.
 - An analytic photon-only noise model to close the SO2 S/N gap: pandeia extracted noise is deliberately conservative by 2-24%; never "PandExo-identical".
