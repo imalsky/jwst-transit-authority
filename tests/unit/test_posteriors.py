@@ -463,3 +463,11 @@ def test_a_result_without_its_saturation_flag_is_refused_rather_than_summed():
     result = dict(jac_bins=np.ones((3, 5)), sigma=np.ones(5), seg=np.zeros(5, int), mode_key=key)
     with pytest.raises(KeyError, match="saturated"):
         posteriors.combo_forecast("c", [key], {key: result}, ["p0"])
+
+
+@pytest.mark.parametrize("kzz_x", [0.1, 1.0, 10.0])
+def test_lnkzz_center_is_the_solved_kzz(kzz_x):
+    """The lnKzz curve centers on the Kzz the run solved with, kzz_const * kzz_x, not on kzz_const alone."""
+    cpj = {"kzz_mode": "const", "kzz_const": 1e9, "kzz_x": kzz_x}
+    assert posteriors.param_center("lnKzz", cpj) == pytest.approx(9.0 + np.log10(kzz_x), abs=1e-12)
+    assert posteriors.param_center("lnKzz", {**cpj, "kzz_mode": "file"}) is None

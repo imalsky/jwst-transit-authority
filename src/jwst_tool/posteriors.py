@@ -531,14 +531,15 @@ def param_center(name: str, cpj: dict) -> float | None:
     None when the run's stored parameters define no single value (lnKzz under a
     non-constant or zero mixing profile, or a T-P/cloud parameter the run does not carry). A None center draws no
     curve -- the panel says so explicitly instead of guessing a center. The canonical payload always carries
-    met_x_solar, co_ratio, kzz_mode and kzz_const.
+    met_x_solar, co_ratio, kzz_mode, kzz_const and kzz_x. The lnKzz center is the Kzz the run solved with,
+    kzz_const * kzz_x: the baseline theta carries lnKzz = ln(kzz_x) on top of the constant profile.
     """
     if name == "lnZ":
         return float(np.log10(float(cpj["met_x_solar"])))
     if name == "dlnCO":
         return float(cpj["co_ratio"])
     if name == "lnKzz":
-        kzz = float(cpj["kzz_const"])
+        kzz = float(cpj["kzz_const"]) * float(cpj["kzz_x"])
         return float(np.log10(kzz)) if cpj["kzz_mode"] == "const" and kzz > 0 else None
     v = cpj.get(name)
     return None if v is None else float(v)

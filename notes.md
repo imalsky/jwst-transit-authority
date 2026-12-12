@@ -463,6 +463,9 @@ The closure gate is corr > 0.99 and scale within 15%; the FD self-check is the h
   than the R = 1000 bands; a caption fires at r_bin >= 250 when a mode outresolves the
   model.
 - Saturated modes are excluded from the ranking and the combined row and named.
+- The log Kzz curve, table cell and mock recentring are centred on log10(kzz_const * kzz_x), the Kzz the run solved
+  with: the baseline theta carries lnKzz = ln(kzz_x) on the constant profile. Centring on kzz_const alone put the curve
+  off by log10(kzz_x) dex whenever the multiplier was not 1; the width never depended on it.
 - Complementary rank-deficient modes can leave the joint Fisher full rank: the page
   reports the combined width; only a non-finite combined width stops it.
 - Analysis R is neither the instrument's resolving power nor a display setting; the
