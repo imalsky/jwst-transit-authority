@@ -105,3 +105,22 @@ def test_a_cache_entry_without_its_provenance_is_refused(stub):
     path.write_text(json.dumps(entry))
     with pytest.raises(KeyError, match="__provenance__"):
         noise.run_modes(STAR, [key])
+
+
+@pytest.mark.parametrize(
+    ("star", "sat_limit", "match"),
+    [
+        (STAR, 3.0, r"sat_limit=3.0 is outside \(0, 1\]"),
+        (STAR, float("nan"), "sat_limit=nan is outside"),
+        (STAR, 0.0, "sat_limit=0.0 is outside"),
+        (dict(STAR, teff=float("nan")), 0.8, "must be finite with teff > 0"),
+        (dict(STAR, ks_mag=float("inf")), 0.8, "must be finite with teff > 0"),
+        (dict(STAR, teff=-5400.0), 0.8, "must be finite with teff > 0"),
+    ],
+)
+def test_the_noise_api_refuses_a_non_physical_star_or_saturation_limit(stub, star, sat_limit, match):
+    """Each entry that builds a job checks it, so no cache entry or worker run is made for the input."""
+    for call in (noise.noise_job, noise.missing_modes, noise.run_modes):
+        with pytest.raises(ValueError, match=match):
+            call(star, ["nirspec_prism"], sat_limit=sat_limit)
+    assert stub == []

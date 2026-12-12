@@ -186,7 +186,7 @@ These settings do not enter the model cache key. They are the arguments of `dete
 | `t_base` | Out-of-event time per visit. | h | 0.5 to 20 | as `t14` | `t14` |
 | `ks_mag` | 2MASS Ks magnitude (Vega system) of the star. | mag | 4 to 16 | | registry |
 | `star_teff`, `star_logg`, `star_feh` | Star for the noise SED. | K, log10 cm s^-2, dex | as the system table | | registry |
-| `sat_limit` | Fraction of Pandeia's per-mode saturation level a ramp may reach. | | 0.5 to 0.95 | converted to float | 0.80 |
+| `sat_limit` | Fraction of Pandeia's per-mode saturation level a ramp may reach. | | 0.5 to 0.95 | the noise API refuses a value outside (0, 1] and a star with a non-finite value | 0.80 |
 | `r_bin` | Resolving power of the analysis bins. | | 25 to 500, step 25 | finite, above 0, at most the model's own R | 100 |
 | `floor_mode` | Kind of minimum noise floor. | | `constant`, `none`, `file` | | `constant` |
 | `floors` | Floor per mode (`constant`), or one table (`file`). | ppm | 0 to 200 | at least 0 (`noise.resolve_floor`) | `instruments.MODES[mode]["floor_ppm_suggested"]` |

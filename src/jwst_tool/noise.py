@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import logging
+import math
 import subprocess
 import threading
 import time
@@ -115,7 +116,35 @@ def backend_fingerprint() -> dict:
 
 
 def noise_job(star: dict, mode_keys: list[str], sat_limit: float = SAT_LIMIT_DEFAULT) -> dict:
-    """Return the worker job for a star and modes; every field joins the cache key."""
+    """Return the worker job for a star and modes; every field joins the cache key.
+
+    Parameters
+    ----------
+    star : dict
+        ``teff`` (K), ``log_g`` (log10 cm s^-2), ``metallicity`` (dex), ``ks_mag`` (mag).
+    mode_keys : list of str
+        Keys of ``instruments.MODES``.
+    sat_limit : float
+        Fraction of the detector's saturation level a ramp may reach, in (0, 1].
+
+    Returns
+    -------
+    dict
+        The worker job.
+
+    Raises
+    ------
+    ValueError
+        If a star value is not finite, T_eff is not positive, or ``sat_limit`` is not in (0, 1].
+    """
+    star_values = {k: float(star[k]) for k in ("teff", "log_g", "metallicity", "ks_mag")}
+    if not all(math.isfinite(v) for v in star_values.values()) or star_values["teff"] <= 0:
+        raise ValueError(f"noise_job: star {star_values} must be finite with teff > 0 K; give the star's real values.")
+    if not 0.0 < float(sat_limit) <= 1.0:
+        raise ValueError(
+            f"sat_limit={sat_limit!r} is outside (0, 1]: it is the fraction of the detector's saturation level a ramp "
+            "may reach. Give a value in (0, 1]; the sidebar offers 0.5 to 0.95."
+        )
     modes = []
     for key in mode_keys:
         m = ins.MODES[key]
@@ -139,7 +168,7 @@ def noise_job(star: dict, mode_keys: list[str], sat_limit: float = SAT_LIMIT_DEF
         # refuses an empty psf_dir
         "psf_dir": ins.PANDEIA_PSF_DIR,
         "backend": backend_fingerprint(),
-        "star": {k: float(star[k]) for k in ("teff", "log_g", "metallicity", "ks_mag")},
+        "star": star_values,
         "sat_limit": float(sat_limit),
         "modes": modes,
         "worker_version": WORKER_VERSION,  # cache-buster; see the constant
