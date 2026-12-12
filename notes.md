@@ -26,8 +26,7 @@ names the code state it was measured on.
   v65 against v64 at R = 100: VULCAN transit +25.2 ppm median (max 26.5 at 2.90 um, SO2 band +22.6), eclipse -13.2
   ppm median (-3.7%, max 41.9 at 5.13 um); PICASO transit +7.4 median (max 48.4 at 3.34 um), eclipse -25.6 (-6.3%,
   max 67.2 at 4.83 um) [M].
-- v63 needs vulcan-forward 0.31.0 (the caller names the network, config and RT geometry;
-  `select_network`, `eclipse_photosphere`). The installed editable metadata reads vulcan-forward 0.33.0.
+- The installed editable metadata in the root env reads vulcan-forward 0.39.0 [M]; the floor stays 0.33.0.
 - Tests. Normal suite `python -m pytest tests -q -n 6`; `tests/conftest.py` defaults
   `JAX_PLATFORMS=cpu` and points an unset `JWST_TOOL_OUTPUT_DIR` at a throwaway
   directory. `tests` at v65 on the laptop (6 workers): 588 passed, 13 skipped [M]. CI
@@ -496,8 +495,7 @@ The closure gate is corr > 0.99 and scale within 15%; the FD self-check is the h
   g(r), exojax 2.6.0) `21996e68a45060c0` / `a9ea64d452f0dee1`, transmission max |d| 0.128
   ppm, emission -1.92% to +0.20%; v60 (lnR0 at fixed mass) `8c37a8320c19c75a` /
   `f4b94ee63633f386`, transmission 2.2e-6 ppm, emission 0.0049 ppm, PICASO fixture
-  bitwise unchanged; v61 (sncho2025 the default network, a68d715 file) the current keys
-  ("Current state"), transmission max |d| 68.8 ppm at 3.34 um (9 of 164 R = 100 bins over
+  bitwise unchanged; v61 (sncho2025 the default network, a68d715 file), transmission max |d| 68.8 ppm at 3.34 um (9 of 164 R = 100 bins over
   10 ppm, all in 3.3-3.6 um), SO2 band 3.95-4.15 um -0.8 ppm, emission max |d| 0.48 ppm;
   v62 `87afcd45da73bb56` / `40c16cece4cd0dea`; v63 (vulcan-forward 0.31.0 interface, survey
   values for WASP-39 b and HD 189733 b, the Thorngren T_int default) `6142809ab7cffe07` / `45d2a4c73f6ef7dc`; v64
