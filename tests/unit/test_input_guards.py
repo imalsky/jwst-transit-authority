@@ -372,3 +372,27 @@ def test_the_sidebar_shows_the_refusal_of_advection_without_diffusion():
     at.checkbox(key="n0_moldiff").uncheck().run()
     at.checkbox(key="n0_vmmol").check().run()
     assert any("use_vm_mol=True needs use_moldiff=True" in e.value for e in at.error)
+
+
+@pytest.mark.parametrize(
+    ("key", "bad", "match"),
+    [
+        ("use_photo", "false", "use_photo='false' is not a boolean"),
+        ("use_photo", 0, "use_photo=0 is not a boolean"),
+        ("cloud_on", "False", "cloud_on='False' is not a boolean"),
+        ("tint_from_default", "False", "tint_from_default='False' is not a boolean"),
+        ("met_x_solar", True, "met_x_solar=True is not a number"),
+        ("kzz_const", None, "kzz_const=None is not a number"),
+        ("rt_ptop_bar", None, "rt_ptop_bar=None is not a number"),
+        ("Tint", None, "Tint=None is not a number"),
+        ("co_ratio", "abc", "co_ratio='abc' is not a number"),
+        ("nz", None, "nz=None is not a whole number"),
+    ],
+)
+def test_a_mistyped_setting_is_refused_by_name_and_value(key, bad, match):
+    """A string never reads as a boolean, and a null or non-number never reaches float() unnamed."""
+    with pytest.raises(ValueError, match=match):
+        forward.canonical_params({**_GUILLOT, key: bad})
+    if key == "use_photo":  # the PICASO inert-setting check reads the same flag
+        with pytest.raises(ValueError, match="not a boolean"):
+            forward.canonical_params({**_GUILLOT, "chem_provider": "picaso", key: bad})

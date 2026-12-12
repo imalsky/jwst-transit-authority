@@ -776,7 +776,9 @@ Standing maintainer decisions; the measurements sit in the section named.
   v62 silently zeroed; vulcan3 now refuses it). Checks read the request's own value and
   `canonical_params` rounds last, keeping 5 decimals of rp_rjup and 2 of gs_cgs (every
   registry value; WASP-107 b's 305.14 used to become 305.1); a fraction where an integer
-  belongs (`nz`, a share file's n_transits, r_bin, seed) is refused, never truncated. The
+  belongs (`nz`, a share file's n_transits, r_bin, seed) is refused, never truncated. The canonical booleans take only
+  a true boolean (a string such as "false" or a 0 is refused by name), and a numeric setting that is null or not a number
+  is refused naming its key (`run_params._flag`, `_number`). The
   settling, escape and boundary-flux keys left the payload at v63 (a request naming one is
   refused). `FORMER_EXTRA_MOLECULES` stays on the maintainer's request: old share files that
   list NH3 as an extra still load. No fixed number becomes a setting (the maintainer's decision). The two defaults

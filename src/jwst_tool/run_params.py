@@ -7,6 +7,8 @@ import os
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
+
 from jwst_tool import picaso_engine as _pe, planets
 from jwst_tool.model_defs import (
     _VERSION,
@@ -275,7 +277,7 @@ def _engine_settings(params: dict, sysd: dict) -> tuple[str, str, bool, str]:
         # VULCAN-JAX physics has no PICASO counterpart: refused, never
         # silently dropped. A value equal to the one a PICASO payload carries
         # passes, so canonical_params still maps its own output to itself.
-        vulcan_only = [k for k in ("use_photo", "use_moldiff", "use_vm_mol", "use_condense") if params.get(k)]
+        vulcan_only = [k for k in ("use_photo", "use_moldiff", "use_vm_mol", "use_condense") if _flag(params, k, False)]
         if params.get("network") not in (None, ""):
             vulcan_only.append("network")
         if str(params.get("kzz_mode", "const")) != "const":
@@ -331,6 +333,25 @@ class _SolverSettings:
     sflux: str
 
 
+def _number(params: dict, key: str, default: float) -> float:
+    """Return ``params[key]`` (else ``default``) as a float, refusing a null, a boolean or a non-number by name."""
+    value = params.get(key, default)
+    if value is None or isinstance(value, bool | np.bool_):
+        raise ValueError(f"{key}={value!r} is not a number: give a number, or drop {key} to take its default.")
+    try:
+        return float(value)
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"{key}={value!r} is not a number: give a number, or drop {key} to take its default.") from e
+
+
+def _flag(params: dict, key: str, default: bool) -> bool:
+    """Return ``params[key]`` (else ``default``), refusing anything but a true boolean: "false" is never True."""
+    value = params.get(key, default)
+    if not isinstance(value, bool | np.bool_):
+        raise ValueError(f"{key}={value!r} is not a boolean: give true or false, or drop {key} to take its default.")
+    return bool(value)
+
+
 def _column_settings(params: dict, tp_mode: str, pic: bool) -> _ColumnSettings:
     """Return the science mode, the column bottom and the T-P table, validating the table on this path."""
     # tp_mode="file": resolve + validate the table NOW (numpy parse + hash, no
@@ -339,7 +360,7 @@ def _column_settings(params: dict, tp_mode: str, pic: bool) -> _ColumnSettings:
     science_mode = str(params.get("science_mode", "transmission"))
     # Resolved BEFORE the table is validated: the coverage gate runs against
     # THIS run's span, not the shipped cfg's.
-    p_btm_bar = float(params.get("p_btm_bar", default_p_btm_bar(params)))
+    p_btm_bar = _number(params, "p_btm_bar", default_p_btm_bar(params))
     if not P_BTM_RANGE[0] <= p_btm_bar <= P_BTM_RANGE[1]:
         raise ValueError(
             f"p_btm_bar={p_btm_bar:g} outside {P_BTM_RANGE} bar (the "
@@ -352,7 +373,7 @@ def _column_settings(params: dict, tp_mode: str, pic: bool) -> _ColumnSettings:
             f"p_btm_bar={p_btm_bar:g} bar is below the PICASO climate and "
             f"quench column, which ends at {PICASO_P_BTM_MAX:g} bar."
         )
-    rt_ptop_bar = float(params.get("rt_ptop_bar", RT_PTOP_DEFAULT))
+    rt_ptop_bar = _number(params, "rt_ptop_bar", RT_PTOP_DEFAULT)
     tp_file, tp_file_sha1, tp_table = "", "", None
     if tp_mode == "file":
         tp_path, tp_file_sha1 = resolve_tp_file(params)
@@ -400,7 +421,7 @@ def _planet(params: dict) -> tuple[str, dict]:
 def _solver_settings(params: dict, sysd: dict, pic: bool) -> _SolverSettings:
     """Return the grid, the convergence gates and the UV spectrum, refusing out-of-range values."""
     nz_raw = params.get("nz", NZ_DEFAULT)
-    if isinstance(nz_raw, bool) or not float(nz_raw).is_integer():
+    if nz_raw is None or isinstance(nz_raw, bool) or not _number(params, "nz", NZ_DEFAULT).is_integer():
         raise ValueError(f"nz={nz_raw!r} is not a whole number of layers: give an integer in {list(NZ_RANGE)}.")
     nz = int(float(nz_raw))
     if not NZ_RANGE[0] <= nz <= NZ_RANGE[1]:
@@ -408,12 +429,12 @@ def _solver_settings(params: dict, sysd: dict, pic: bool) -> _SolverSettings:
             f"nz={nz} outside the validated layer-count range {NZ_RANGE} "
             "(applied to the distinct chemistry and RT grids)"
         )
-    yconv_cri = float(params.get("yconv_cri", YCONV_DEFAULT))
+    yconv_cri = _number(params, "yconv_cri", YCONV_DEFAULT)
     if not YCONV_RANGE[0] <= yconv_cri <= YCONV_RANGE[1]:
         raise ValueError(
             f"yconv_cri={yconv_cri:g} outside the validated range {YCONV_RANGE} (steady-state convergence tolerance)"
         )
-    yconv_min = float(params.get("yconv_min", YCONV_MIN_DEFAULT))
+    yconv_min = _number(params, "yconv_min", YCONV_MIN_DEFAULT)
     if not YCONV_MIN_RANGE[0] <= yconv_min <= YCONV_MIN_RANGE[1]:
         raise ValueError(
             f"yconv_min={yconv_min:g} outside the validated range {YCONV_MIN_RANGE} (the loose certification branch)"
@@ -455,19 +476,19 @@ def _filled_payload(params: dict, r: _Resolved) -> dict:
         "science_mode": r.column.science_mode,
         # Star identity for the eclipse normalization Fp/Fs: part of the MODEL
         # only in emission (zeroed in transmission, where it is noise-side).
-        "star_teff": float(params.get("star_teff", star_ref["teff"])),
-        "star_logg": float(params.get("star_logg", star_ref["log_g"])),
-        "star_feh": float(params.get("star_feh", star_ref["metallicity"])),
+        "star_teff": _number(params, "star_teff", star_ref["teff"]),
+        "star_logg": _number(params, "star_logg", star_ref["log_g"]),
+        "star_feh": _number(params, "star_feh", star_ref["metallicity"]),
         "nz": r.solver.nz,
         "yconv_cri": r.solver.yconv_cri,
         "yconv_min": r.solver.yconv_min,
-        "rp_rjup": float(params.get("rp_rjup", r.sysd["rp_rjup"])),
-        "gs_cgs": float(params.get("gs_cgs", r.sysd["gs_cgs"])),
-        "rstar_rsun": float(params.get("rstar_rsun", r.sysd["rstar_rsun"])),
-        "orbit_au": float(params.get("orbit_au", r.sysd["orbit_au"])),
+        "rp_rjup": _number(params, "rp_rjup", r.sysd["rp_rjup"]),
+        "gs_cgs": _number(params, "gs_cgs", r.sysd["gs_cgs"]),
+        "rstar_rsun": _number(params, "rstar_rsun", r.sysd["rstar_rsun"]),
+        "orbit_au": _number(params, "orbit_au", r.sysd["orbit_au"]),
         "sflux": r.solver.sflux,
-        "met_x_solar": float(params.get("met_x_solar", MET_DEFAULT)),
-        "co_ratio": float(params.get("co_ratio", CO_DEFAULT)),
+        "met_x_solar": _number(params, "met_x_solar", MET_DEFAULT),
+        "co_ratio": _number(params, "co_ratio", CO_DEFAULT),
         # Kzz default follows the structure: a tabulated T-P with a Kzz column
         # supplies the mixing profile too, otherwise constant.
         "kzz_mode": str(
@@ -483,33 +504,33 @@ def _filled_payload(params: dict, r: _Resolved) -> dict:
                 else "const",
             )
         ),
-        "kzz_x": float(params.get("kzz_x", KZZ_X_DEFAULT)),
-        "kzz_const": float(params.get("kzz_const", KZZ_CONST_DEFAULT)),
+        "kzz_x": _number(params, "kzz_x", KZZ_X_DEFAULT),
+        "kzz_const": _number(params, "kzz_const", KZZ_CONST_DEFAULT),
         # parametric Kzz profiles: Pfunc (kzz_kmax cm^2/s, kzz_plev bar) and
         # JM16 (kzz_kdeep); param_checks zeroes the unused ones for cache hygiene
-        "kzz_kmax": float(params.get("kzz_kmax", KZZ_KMAX_DEFAULT)),
-        "kzz_plev": float(params.get("kzz_plev", KZZ_PLEV_DEFAULT_BAR)),
-        "kzz_kdeep": float(params.get("kzz_kdeep", KZZ_KDEEP_DEFAULT)),
+        "kzz_kmax": _number(params, "kzz_kmax", KZZ_KMAX_DEFAULT),
+        "kzz_plev": _number(params, "kzz_plev", KZZ_PLEV_DEFAULT_BAR),
+        "kzz_kdeep": _number(params, "kzz_kdeep", KZZ_KDEEP_DEFAULT),
         "tp_mode": r.tp_mode,
         # file-mode identity: source label + content hash, so two tables can
         # never share a cache entry ("" outside file mode)
         "tp_file": r.column.tp_file,
         "tp_file_sha1": r.column.tp_file_sha1,
         # _default_tint and _guillot_tirr fill the defaults
-        "Tirr": float(params.get("Tirr", 0.0)),
-        "Tint": float(params.get("Tint", 0.0)),
-        "log_kappa": float(params.get("log_kappa", LOG_KAPPA_DEFAULT)),
-        "log_gamma": float(params.get("log_gamma", LOG_GAMMA_DEFAULT)),
+        "Tirr": _number(params, "Tirr", 0.0),
+        "Tint": _number(params, "Tint", 0.0),
+        "log_kappa": _number(params, "log_kappa", LOG_KAPPA_DEFAULT),
+        "log_gamma": _number(params, "log_gamma", LOG_GAMMA_DEFAULT),
         # physical VULCAN knobs (all flow through cfg_overrides; the defaults
         # are the W39b cfg values)
-        "use_photo": bool(params.get("use_photo", USE_PHOTO_DEFAULT and not r.pic)),
-        "sl_angle_deg": float(params.get("sl_angle_deg", planets.SL_ANGLE_DEG[r.column.science_mode])),
-        "f_diurnal": float(params.get("f_diurnal", F_DIURNAL_DEFAULT)),
-        "use_moldiff": bool(params.get("use_moldiff", USE_MOLDIFF_DEFAULT and not r.pic)),
+        "use_photo": _flag(params, "use_photo", USE_PHOTO_DEFAULT and not r.pic),
+        "sl_angle_deg": _number(params, "sl_angle_deg", planets.SL_ANGLE_DEG[r.column.science_mode]),
+        "f_diurnal": _number(params, "f_diurnal", F_DIURNAL_DEFAULT),
+        "use_moldiff": _flag(params, "use_moldiff", USE_MOLDIFF_DEFAULT and not r.pic),
         # Upwind molecular-diffusion advection: PINNED explicitly, never
         # inherited from the engine.
-        "use_vm_mol": bool(params.get("use_vm_mol", USE_VM_MOL_DEFAULT)),
-        "use_rayleigh": bool(params.get("use_rayleigh", USE_RAYLEIGH_DEFAULT)),
+        "use_vm_mol": _flag(params, "use_vm_mol", USE_VM_MOL_DEFAULT),
+        "use_rayleigh": _flag(params, "use_rayleigh", USE_RAYLEIGH_DEFAULT),
         # ExoJAX RT knobs. rt_ptop_bar is the MODEL top and the chemistry grid
         # follows it (engine rule), so no RT layer is clamped above the
         # chemistry. rt_integration picks the ArtTransPure chord scheme.
@@ -518,14 +539,14 @@ def _filled_payload(params: dict, r: _Resolved) -> dict:
         # The pressure rp_rjup and gs_cgs apply at. A catalogue radius is the
         # transit radius near the terminator photosphere, NOT the RT-grid
         # bottom exojax defaults to; anchoring it there inflates every depth.
-        "p_ref_bar": float(params.get("p_ref_bar", P_REF_DEFAULT_BAR)),
+        "p_ref_bar": _number(params, "p_ref_bar", P_REF_DEFAULT_BAR),
         # chemistry + RT column bottom (model_defs.P_BTM_RANGE)
         "p_btm_bar": r.column.p_btm_bar,
-        "cloud_on": bool(params.get("cloud_on", CLOUD_ON_DEFAULT)),
-        "log_kappa_cloud": float(params.get("log_kappa_cloud", LOG_KAPPA_CLOUD_DEFAULT)),
-        "alpha_cloud": float(params.get("alpha_cloud", ALPHA_CLOUD_DEFAULT)),
+        "cloud_on": _flag(params, "cloud_on", CLOUD_ON_DEFAULT),
+        "log_kappa_cloud": _number(params, "log_kappa_cloud", LOG_KAPPA_CLOUD_DEFAULT),
+        "alpha_cloud": _number(params, "alpha_cloud", ALPHA_CLOUD_DEFAULT),
         # Detection-only condensation: param_checks refuses ANY derivative
-        "use_condense": bool(params.get("use_condense", USE_CONDENSE_DEFAULT)),
+        "use_condense": _flag(params, "use_condense", USE_CONDENSE_DEFAULT),
         "extra_mols": sorted(extra_mols - FORMER_EXTRA_MOLECULES),
         # Leave-one-out spectrum set: None = every RT molecule (the detect
         # default), [] skips the block. param_checks puts it in fold order.
@@ -546,8 +567,8 @@ def _picaso_fields(cp: dict, params: dict, tp_table: Any, science_mode: str, tp_
     # PICASO-only keys exist only in PICASO payloads, so no VULCAN cache
     # key moves. rfacv is a climate input (inert, 0, for the other
     # profiles); kzz_const keys only a quenched column.
-    cp["rfacv"] = float(params.get("rfacv", RFACV_DEFAULT[science_mode])) if climate else 0.0
-    cp["picaso_quench"] = bool(params.get("picaso_quench", PICASO_QUENCH_DEFAULT))
+    cp["rfacv"] = _number(params, "rfacv", RFACV_DEFAULT[science_mode]) if climate else 0.0
+    cp["picaso_quench"] = _flag(params, "picaso_quench", PICASO_QUENCH_DEFAULT)
     cp["picaso_stack"] = _pe.PICASO_STACK
     if climate and not RFACV_RANGE[0] <= cp["rfacv"] <= RFACV_RANGE[1]:
         raise ValueError(
@@ -581,12 +602,13 @@ def _default_tint(params: dict, cp: dict, r: _Resolved) -> None:
     ``tint_from_default`` records that with the result, which then carries a caveat. A saved payload carries the flag,
     so it maps to itself; a flag that names a T_int other than the default is refused. Both are zeroed where inert.
     """
-    from_default = "Tint" not in params or bool(params.get("tint_from_default", False))
+    stated_default = _flag(params, "tint_from_default", False)
+    from_default = "Tint" not in params or stated_default
     if from_default:
         if r.planet not in planets.PLANETS:
             raise ValueError("tint_from_default=True: a custom planet has no default T_int; state Tint.")
         default = planets.default_tint(r.sysd)
-        if "Tint" in params and float(params["Tint"]) != default:
+        if "Tint" in params and _number(params, "Tint", default) != default:
             raise ValueError(
                 f"tint_from_default=True names the default T_int, {default:g} K, but Tint={params['Tint']}: drop "
                 "tint_from_default to run at the stated Tint."

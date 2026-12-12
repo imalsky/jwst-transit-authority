@@ -400,6 +400,10 @@ def test_param_keys_read_matches_the_source():
                 and isinstance(node.args[0].value, str)
             ):
                 keys.add(node.args[0].value)
+            elif (  # the typed readers: _number(params, "key", default), _flag(params, "key", default)
+                isinstance(f, ast.Name) and f.id in ("_number", "_flag") and isinstance(node.args[1], ast.Constant)
+            ):
+                keys.add(node.args[1].value)
             self.generic_visit(node)
 
         def visit_Subscript(self, node):
