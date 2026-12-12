@@ -729,6 +729,26 @@ def test_a_fractional_integer_setting_is_refused_never_truncated(field, value):
     assert share_config.widget_state(share, _key)
 
 
+@pytest.mark.parametrize(
+    ("block", "field", "goal"),
+    [
+        ("goal", "marginalize", dict(goal="constrain", goal_param="lnZ", fisher_params=["lnZ", "dlnCO"])),
+        ("goal", "do_fisher", dict(goal="detect")),
+        ("observation", "show_noise", {}),
+    ],
+)
+def test_a_string_flag_in_a_configuration_is_refused_never_read_as_true(block, field, goal):
+    obs = dict(modes=["nirspec_prism"], n_transits=1, star_teff=5485.0, star_logg=4.47, star_feh=0.0)
+    goal = dict(goal, marginalize=True) if field != "marginalize" else goal
+    (goal if block == "goal" else obs)[field] = "false"
+    share = share_config.build_share(_canon(), goal=goal, observation=obs)
+    with pytest.raises(ValueError, match=rf"{field}='false' in the configuration is not a boolean"):
+        share_config.widget_state(share, _key)
+    (goal if block == "goal" else obs)[field] = False
+    share = share_config.build_share(_canon(), goal=goal, observation=obs)
+    assert share_config.widget_state(share, _key)
+
+
 def test_a_crlf_table_keeps_its_hash_through_the_configuration_file(tmp_path):
     """The embedded table is the upload's own bytes, so the restored run has the writer's tp_file_sha1."""
     src = tmp_path / "crlf.txt"

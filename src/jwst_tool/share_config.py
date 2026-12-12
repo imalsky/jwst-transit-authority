@@ -161,6 +161,13 @@ def _whole(value: Any, name: str) -> int:
     return int(float(value))
 
 
+def _boolean(value: Any, name: str) -> bool:
+    """Return a true boolean setting, refusing anything else: "false" is never True."""
+    if not isinstance(value, bool):
+        raise ValueError(f"{name}={value!r} in the configuration is not a boolean: give true or false.")
+    return value
+
+
 def _log10(value: float, name: str) -> float:
     v = float(value)
     if v <= 0.0:
@@ -279,7 +286,7 @@ def _restore_goal(state: dict, cp: dict, goal: dict, key: KeyFn, tp_mode: str, c
                 "detection target", [target], model_defs.active_molecules({"network": network, "extra_mols": extras})
             )
             state[key(target_mol_key(pic, network, extras))] = target
-        state[key("dofish")] = bool(goal.get("do_fisher", bool(fisher)))
+        state[key("dofish")] = _boolean(goal.get("do_fisher", bool(fisher)), "do_fisher")
         if fisher:
             state[key(f"fp_{suffix}")] = fisher
         return
@@ -289,7 +296,7 @@ def _restore_goal(state: dict, cp: dict, goal: dict, key: KeyFn, tp_mode: str, c
         state[key(f"gp_{suffix}")] = goal_param
         if goal.get("target_prec") is not None:
             state[key(f"tgt_{goal_param}")] = float(goal["target_prec"])
-    marginalize = bool(goal["marginalize"])
+    marginalize = _boolean(goal["marginalize"], "marginalize")
     state[key("marg")] = marginalize
     if marginalize and fisher:
         state[key(f"fx_{suffix}")] = [p for p in fisher if p != goal_param]
@@ -348,7 +355,7 @@ def _restore_observation(state: dict, obs: dict, cfg: dict, key: KeyFn, pk: KeyF
         ("sat_limit", "sat", float),
         ("r_bin", "rbin", lambda v: _whole(v, "r_bin")),
         ("seed", "seed", lambda v: _whole(v, "seed")),
-        ("show_noise", "shownoise", bool),
+        ("show_noise", "shownoise", lambda v: _boolean(v, "show_noise")),
     ):
         if obs.get(source) is not None:
             state[key(widget)] = cast(obs[source])
