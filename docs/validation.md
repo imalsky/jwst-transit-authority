@@ -227,7 +227,7 @@ memory 5.4 GB (the RT), 53 s on one daw core.
 
 ## `test_toi7169_dlnco`
 
-The +h dlnCO stencil point of a 10x-solar, C/O 0.55, photo-on column (the TOI-7169 b CO case in data/toi7169_co_case.json) certifies via the photolysis-cadence escalation.
+The +h dlnCO stencil point of a 10x-solar, C/O 0.55, photo-on column (the TOI-7169 b CO case in tests/live/data/toi7169_co_case.json) certifies via the photolysis-cadence escalation.
 
 At the config's refresh every 5th accepted step this point does not certify:
 dt can grow up to 2^5 between refreshes, and at the recorded event current
