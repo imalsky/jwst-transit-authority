@@ -2,6 +2,7 @@
 
 import smtplib
 import threading
+import time
 
 import pytest
 
@@ -99,6 +100,56 @@ def test_refusal_alert_is_opt_in_and_hourly(tmp_path, monkeypatch):
     (tmp_path / "alert_last_sent").unlink()
     runlimit.notify_refused("ctx-third")
     _join()
+    assert len(bodies) == 1
+
+
+def test_simultaneous_refusals_send_one_mail(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    bodies = []
+
+    class _FakeSMTP:
+        def __init__(self, *_a, **_k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def login(self, user, password):
+            pass
+
+        def send_message(self, msg):
+            bodies.append(msg)
+
+    real_exists = Path.exists
+
+    def slow_exists(self):  # widen the window between the hourly check and the stamp
+        found = real_exists(self)
+        time.sleep(0.05)
+        return found
+
+    monkeypatch.setattr(smtplib, "SMTP_SSL", _FakeSMTP)
+    monkeypatch.setattr(ins, "OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr(Path, "exists", slow_exists)
+    for k, v in (("ALERT_SMTP_USER", "u"), ("ALERT_SMTP_PASS", "p"), ("ALERT_TO", "m@example.com")):
+        monkeypatch.setenv(k, v)
+    start = threading.Barrier(8)
+
+    def refuse():
+        start.wait()
+        runlimit.notify_refused("burst")
+
+    callers = [threading.Thread(target=refuse) for _ in range(8)]
+    for t in callers:
+        t.start()
+    for t in callers:
+        t.join(30)
+    for t in threading.enumerate():
+        if t.name == "refusal-alert":
+            t.join(30)
     assert len(bodies) == 1
 
 

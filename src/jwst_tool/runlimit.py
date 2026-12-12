@@ -104,6 +104,10 @@ def oldest_start() -> float | None:
     return min(t0s) if t0s else None
 
 
+# Streamlit runs one thread per session in one process: the hourly check and the stamp must be one step.
+_ALERT_STAMP_LOCK = threading.Lock()
+
+
 def notify_refused(context: str) -> None:
     """Mail the maintainer that a visitor was refused (every slot busy, or illegal settings), at most hourly.
 
@@ -121,12 +125,13 @@ def notify_refused(context: str) -> None:
         return
     stamp = Path(_ins.OUTPUT_DIR) / "alert_last_sent"
     try:
-        # stamped BEFORE the thread starts: two refusals a millisecond apart
+        # stamped BEFORE the thread starts, under the lock: two refusals a millisecond apart
         # must not both pass the window
-        if stamp.exists() and time.time() - stamp.stat().st_mtime < 3600.0:
-            return
-        stamp.parent.mkdir(parents=True, exist_ok=True)
-        stamp.touch()
+        with _ALERT_STAMP_LOCK:
+            if stamp.exists() and time.time() - stamp.stat().st_mtime < 3600.0:
+                return
+            stamp.parent.mkdir(parents=True, exist_ok=True)
+            stamp.touch()
     except OSError as exc:
         log.warning("refusal alert not sent: %r", exc)
         return
