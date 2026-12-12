@@ -220,6 +220,22 @@ def test_the_picaso_assembly_selects_the_default_network_before_vulcan3(monkeypa
     assert calls == [model_defs.NETWORKS[model_defs.DEFAULT_NETWORK], "anchor"]
 
 
+def test_picaso_reads_a_shipped_table_that_ends_below_the_model_top_as_validation_did(monkeypatch):
+    """canonical_params accepts the shipped W39b table with its declared top extension; the PICASO read must too."""
+    from jwst_tool import forward
+
+    class Reached(Exception):
+        pass
+
+    def solve(*_a, **_k):
+        raise Reached
+
+    monkeypatch.setattr(pe, "solve", solve)
+    cp = forward.canonical_params(dict(planet="wasp39b", chem_provider="picaso", tp_mode="file"))
+    with pytest.raises(Reached):
+        pe.assemble(cp, lambda *_a: None)
+
+
 _AFTER_PICASO = """
 import sys
 from jwst_tool import chem_build, forward, picaso_engine as pe

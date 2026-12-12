@@ -523,7 +523,11 @@ def assemble(cp: dict, log: Log) -> SimpleNamespace:
         theta_tp, names_tp = list(tp), model_defs.TP_PARAM_NAMES["guillot"]
         T_fixed = np.asarray(tp_eval(tp, p_eval))
     elif mode == "file":
-        tab = tp_tables.read_tp_table(tp_tables.tp_file_from_cp(cp), model_defs.chem_p_span_dyn(cp))
+        # the validation in canonical_params let a declared shipped table end below the model top: so does this read
+        extends = cp["tp_file"] == model_defs.TP_FILE_SHIPPED and tp_tables.declares_top_extension(cp["planet"])
+        tab = tp_tables.read_tp_table(
+            tp_tables.tp_file_from_cp(cp), model_defs.chem_p_span_dyn(cp), extends_top=extends
+        )
         P_tab, T_tab = tab["P_dyn"] / 1.0e6, tab["T"]
         o = np.argsort(P_tab)
         T_fixed = np.interp(p_eval, P_tab[o], T_tab[o])  # linear in P, end rows held, as VULCAN-JAX reads a table
