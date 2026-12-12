@@ -117,6 +117,22 @@ def test_download_replaces_atomically_and_refuses_truncation(tmp_path, monkeypat
     assert not trunc.exists()
 
 
+def test_a_download_cut_off_mid_read_leaves_no_partial_file(tmp_path, monkeypatch):
+    """A reset after some bytes, not only a short body, removes the .part file: a tarball's temp name never repeats."""
+
+    class _Reset(_FakeResponse):
+        def read(self, n=-1):
+            if self.tell():
+                raise ConnectionResetError("reset")
+            return super().read(200)
+
+    monkeypatch.setattr(fetch.urllib.request, "urlopen", lambda req, timeout: _Reset(b"x" * 5000))
+    out = tmp_path / "big.tar"
+    with pytest.raises(ConnectionResetError):
+        fetch._download("https://example.invalid/f", out, "test")
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_pinned_md5_gates_download_and_presence(tmp_path, monkeypatch):
     payload = b"y" * 3000
     good = hashlib.md5(payload).hexdigest()

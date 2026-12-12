@@ -214,21 +214,23 @@ def _download(url: str, out: Path, label: str, md5: str = "") -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(out.suffix + ".part")
     req = urllib.request.Request(url, headers=_UA)
-    with urllib.request.urlopen(req, timeout=_STALL_TIMEOUT_S) as r, open(tmp, "wb") as w:
-        total = int(r.headers.get("Content-Length") or 0)
-        done = 0
-        for i, chunk in enumerate(iter(lambda: r.read(_CHUNK), b"")):
-            w.write(chunk)
-            done += len(chunk)
-            if i and i % _PROGRESS_EVERY == 0:
-                pct = f" ({100 * done / total:.0f}%)" if total else ""
-                print(f"    ... {done >> 20} MiB{pct}", flush=True)
-    if total and done != total:
+    try:  # any failure, a stall or a reset included, removes the partial file: a tarball's temp name never repeats
+        with urllib.request.urlopen(req, timeout=_STALL_TIMEOUT_S) as r, open(tmp, "wb") as w:
+            total = int(r.headers.get("Content-Length") or 0)
+            done = 0
+            for i, chunk in enumerate(iter(lambda: r.read(_CHUNK), b"")):
+                w.write(chunk)
+                done += len(chunk)
+                if i and i % _PROGRESS_EVERY == 0:
+                    pct = f" ({100 * done / total:.0f}%)" if total else ""
+                    print(f"    ... {done >> 20} MiB{pct}", flush=True)
+        if total and done != total:
+            raise RuntimeError(f"{label}: truncated download ({done} of {total} bytes)")
+        if md5 and (got := _md5(tmp)) != md5:
+            raise RuntimeError(f"{label}: md5 mismatch (got {got}, expected {md5}); the download was deleted")
+    except BaseException:
         tmp.unlink(missing_ok=True)
-        raise RuntimeError(f"{label}: truncated download ({done} of {total} bytes)")
-    if md5 and (got := _md5(tmp)) != md5:
-        tmp.unlink(missing_ok=True)
-        raise RuntimeError(f"{label}: md5 mismatch (got {got}, expected {md5}); the download was deleted")
+        raise
     os.replace(tmp, out)
 
 
