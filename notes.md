@@ -211,7 +211,7 @@ names the code state it was measured on.
   at 1.25 g: WASP-39 b 997-2098 K, HD 189733 b 1021-2104, HD 209458 b 1263-2609, WASP-107 b 653-1930 [M, profile only,
   v64].
 - One gravity per run: the catalogue (Rp, g) pair is converted to the chemistry's anchor
-  pressure before it reaches VULCAN (`_assemble_chem`; vulcan3 anchors g near 1 bar). On
+  pressure before it reaches VULCAN (`chem_build.assemble_chem`; vulcan3 anchors g near 1 bar). On
   W39b (anchor 0.923 bar) R -6.7%, g +14.9%. mu comes from one probe build (2.30 is 0.62%
   off). From v63 every anchor iterates until a pass moves g by at most `ANCHOR_TOL` 5e-3 and is refused, naming its
   last pass, after `ANCHOR_MAX_PASSES` 8; the Guillot anchors run at least `ANCHOR_MIN_PASSES` 3 (the passes every

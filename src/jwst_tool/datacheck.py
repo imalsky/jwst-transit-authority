@@ -1,7 +1,7 @@
 """Detect every external dataset the tool touches and report it present or missing.
 
 Detection never replaces the loud runtime failures; it makes the state visible up front, with the exact remedy. No jax
-or streamlit at module scope; model_defs and ``jwst_tool.engine_config`` load lazily.
+or streamlit at module scope; ``jwst_tool.engine_config`` loads lazily (model_defs needs only numpy and planets).
 """
 
 from __future__ import annotations
@@ -673,8 +673,8 @@ def cache_stats() -> dict:
 def full_report(base_mols: list[str] | None = None, extra_mols: list[str] | None = None, deep: bool = False) -> dict:
     """Every section's items, plus cache stats.
 
-    ``base_mols``/``extra_mols`` default to the forward model's sets (passed
-    in to keep this module import-independent of model_defs for tests).
+    ``base_mols``/``extra_mols`` default to the forward model's sets (a test
+    passes its own).
     ``deep`` adds subprocess probes of the Pandeia and PICASO envs.
     """
     if base_mols is None or extra_mols is None:

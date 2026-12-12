@@ -1,6 +1,6 @@
 """Console entry point: ``jwst-tool`` launches the Streamlit GUI.
 
-Commands: `jwst-tool --help` and README.
+Subcommands: data, fetch, archive-refresh; see README and docs/settings.md. Any other argument goes to `streamlit run`.
 """
 
 from __future__ import annotations

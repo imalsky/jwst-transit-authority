@@ -5,8 +5,8 @@ The names in the code that are not lower case, and the quantity behind each. Ruf
 
 | Name | Quantity | Unit |
 |---|---|---|
-| `T`, `T_*`, `*_T`, `T0` | temperature | K |
-| `P`, `P_*`, `*_P`, `dP` | pressure, its layer step | dyn cm^-2 or bar, as named |
+| `T`, `T_*`, `*_T`, `*_T_*`, `T0` | temperature | K |
+| `P`, `P_*`, `*_P`, `*_P_*`, `dP` | pressure, its layer step | dyn cm^-2 or bar, as named |
 | `Tirr`, `Tint` | Guillot irradiation and interior temperatures (Guillot 2010) | K |
 | `Kzz`, `*Kzz*` | eddy diffusion coefficient | cm^2 s^-1 |
 | `lnR0` | radius change at fixed planet mass, as a Fisher row | dimensionless |
@@ -17,7 +17,7 @@ The names in the code that are not lower case, and the quantity behind each. Ruf
 | `J`, `J_*`, `Jn`, `Jg` | Jacobian rows: raw, per mode, augmented with nuisances | depth per parameter |
 | `F`, `Fw` | Fisher matrix, Jacobi-whitened | inverse parameter squared |
 | `V` | eigenvectors of `Fw` | dimensionless |
-| `U`, `A`, `An` | nuisance rows, their normal matrix, in correlation form | as in the detection formula |
+| `U`, `A`, `A_*`, `An` | nuisance rows, their normal matrix, in correlation form | as in the detection formula |
 | `A` (in `forward`) | the assembled run from `assemble_chem` or the PICASO assembler | record |
 | `S` | a reaction's sensitivity in the adjoint's rows | as named |
 | `N` | a count of transits | dimensionless |

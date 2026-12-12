@@ -205,7 +205,7 @@ def _audit_scope(c: _Converged) -> tuple:
 
 
 def _temperature_sensitivity(c: _Converged, cp: dict, network: Any, sens_kwargs: dict) -> tuple:
-    """Return dL/dT per layer (the chemistry path) and the rebuild-consistency metric."""
+    """Return (dL/dT per layer on the chemistry path, solver info dict, worst rebuild-consistency)."""
     import jax.numpy as jnp
 
     # dL/dT per layer (input sensitivity, chemistry path)
