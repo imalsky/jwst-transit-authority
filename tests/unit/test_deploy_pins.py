@@ -152,3 +152,61 @@ def test_citation_version_matches_the_package():
         f"CITATION.cff says version {m.group(1)} but the package is "
         f"{__version__}; bump CITATION.cff in the release commit"
     )
+
+
+_KILLED_CP = """#!/bin/sh
+# the first cp is killed after one short file; any later one is the real cp
+if [ -e "$CP_SHIM_FLAG" ]; then exec /bin/cp "$@"; fi
+touch "$CP_SHIM_FLAG"
+for last; do :; done
+src=$(eval echo "\\${$(($# - 1))}")
+case "$last" in */) target="$last$(basename "$src")" ;; *) target="$last" ;; esac
+mkdir -p "$target"
+printf short > "$target/a"
+exit 1
+"""
+
+
+def _bash_with_killed_first_cp(tmp_path: Path, script: str) -> None:
+    """Run ``script`` twice under ``bash -eu``; the first run's cp is killed mid-entry."""
+    import os
+
+    shim = tmp_path / "shim"
+    shim.mkdir()
+    (shim / "cp").write_text(_KILLED_CP)
+    (shim / "cp").chmod(0o755)
+    env = {**os.environ, "PATH": f"{shim}:{os.environ['PATH']}", "CP_SHIM_FLAG": str(tmp_path / "flag")}
+    first = subprocess.run(["bash", "-eu", "-c", script], env=env, capture_output=True, text=True, check=False)
+    assert first.returncode != 0, "the killed copy should stop the script"
+    again = subprocess.run(["bash", "-eu", "-c", script], env=env, capture_output=True, text=True, check=False)
+    assert again.returncode == 0, again.stderr
+
+
+def test_an_interrupted_stage_copy_is_redone_not_uploaded_half_staged(tmp_path):
+    text = (DOCKERFILE.parent / "upload_data.sh").read_text()
+    func = re.search(r"^stage_tree\(\) \{.*?^\}", text, re.DOTALL | re.MULTILINE).group(0)
+    entry = tmp_path / "src" / "big"
+    entry.mkdir(parents=True)
+    (entry / "a").write_text("full a")
+    (entry / "b").write_text("full b")
+    _bash_with_killed_first_cp(tmp_path, f'{func}\nstage_tree "{tmp_path}/src" "{tmp_path}/dst" label')
+    staged = tmp_path / "dst" / "big"
+    assert (staged / "a").read_text() == "full a" and (staged / "b").read_text() == "full b"
+    assert [p.name for p in (tmp_path / "dst").iterdir()] == ["big"]
+
+
+def test_an_interrupted_boot_sync_recopies_instead_of_trusting_a_short_file(tmp_path):
+    import os
+
+    text = (DOCKERFILE.parent / "entrypoint.sh").read_text()
+    loop = re.search(r'    mkdir -p "\$STATE/retrieval-data"\n.*?rm -f "\$SYNC_MARK"\n', text, re.DOTALL).group(0)
+    mount = tmp_path / "mount" / "retrieval-data" / "big"
+    mount.mkdir(parents=True)
+    (mount / "a").write_text("the full file")
+    os.utime(mount / "a", (1.0e9, 1.0e9))  # older than the short copy a killed sync leaves, as on a real mount
+    state = tmp_path / "state"
+    state.mkdir()
+    script = f'STATE="{state}"\n' + loop.replace("/srv/hub-data", str(tmp_path / "mount"))
+    _bash_with_killed_first_cp(tmp_path, script)
+    assert (state / "retrieval-data" / "big" / "a").read_text() == "the full file"
+    assert not (state / ".retrieval-sync-incomplete").exists()

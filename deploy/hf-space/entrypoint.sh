@@ -41,18 +41,25 @@ if [ -d /srv/hub-data/jwst-data ]; then
     # beside its inputs). Sync the mount to the bucket (~360 MB
     # once); cp -au makes later boots a cheap stat pass that also picks up
     # dataset files that landed AFTER an earlier partial sync (the mount
-    # live-updates as commits land).
+    # live-updates as commits land). A sync killed mid-file leaves a short
+    # file with a fresh mtime, which -u would trust forever: the marker
+    # below survives such a kill, and the next boot recopies everything.
     echo "[entrypoint] syncing retrieval-data to writable storage ..."
     mkdir -p "$STATE/retrieval-data"
+    SYNC_MARK="$STATE/.retrieval-sync-incomplete"
+    cp_flags=(-au)
+    if [ -e "$SYNC_MARK" ]; then cp_flags=(-a --remove-destination); fi
+    touch "$SYNC_MARK"
     for entry in /srv/hub-data/retrieval-data/*; do
         [ -e "$entry" ] || continue          # unmatched glob
         name="$(basename "$entry")"
         if [ "$name" = "exomolop" ]; then continue; fi
-        cp -au "$entry" "$STATE/retrieval-data/"
+        cp "${cp_flags[@]}" "$entry" "$STATE/retrieval-data/"
         # cp -a preserves the mount's read-only modes -- restore owner-write
         # (exojax writes its CIA caches beside the inputs).
         chmod -R u+wX "$STATE/retrieval-data/$name"
     done
+    rm -f "$SYNC_MARK"
     # The ExoMolOP k-tables are the one tree that is NOT copied: 4.3 GB of
     # pure-read HDF5 (h5py opens them "r"; nothing in the engine writes
     # there), so they are symlinked straight off the read-only mount.

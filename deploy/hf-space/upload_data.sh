@@ -35,7 +35,9 @@ fi
 # stage left over from an earlier run skip everything added to data/ since.
 # Known limit: this adds MISSING entries, it does not refresh changed files
 # inside an entry already present. Delete the entry (or the stage) to re-copy.
-# -RL: follow symlinks so the staged copy is self-contained.
+# -RL: follow symlinks so the staged copy is self-contained. An entry is copied
+# under a temporary name and renamed when whole, so an interrupted copy is
+# redone on the next run, never uploaded half-staged.
 stage_tree() {                  # stage_tree <src-dir> <dst-dir> <label> [skip...]
     local src="$1" dst="$2" label="$3" entry base added=0
     shift 3
@@ -47,7 +49,9 @@ stage_tree() {                  # stage_tree <src-dir> <dst-dir> <label> [skip..
         case "$skip" in *" $base "*) continue ;; esac   # staged separately, or unused
         if [ ! -e "$dst/$base" ]; then
             echo "Staging $label/$base ..."
-            cp -RL "$entry" "$dst/"
+            rm -rf "${dst:?}/.staging-$base"
+            cp -RL "$entry" "$dst/.staging-$base"
+            mv "$dst/.staging-$base" "$dst/$base"
             added=$((added + 1))
         fi
     done
