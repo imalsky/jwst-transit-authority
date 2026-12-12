@@ -66,8 +66,9 @@ def test_refusal_alert_is_opt_in_and_hourly(tmp_path, monkeypatch):
     bodies, logins = [], []
 
     class _FakeSMTP:
-        def __init__(self, host, port):
+        def __init__(self, host, port, timeout=None):
             assert (host, port) == ("smtp.gmail.com", 465)
+            assert timeout == runlimit.ALERT_SMTP_TIMEOUT_S  # a stuck connection must not hold the thread forever
 
         def __enter__(self):
             return self

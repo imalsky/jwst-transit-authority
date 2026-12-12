@@ -44,6 +44,8 @@ MAX_CONCURRENT = 3
 #: container-local on purpose: a Space replica must own its own slots; on
 #: the shared bucket every replica would contend for the same files.
 SLOT_DIR = Path(tempfile.gettempdir()) / "jwst_tool_run_slots"
+#: seconds the alert mail may block on the network, so a stuck connection frees its thread
+ALERT_SMTP_TIMEOUT_S = 30.0
 
 
 class Slot:
@@ -142,7 +144,7 @@ def notify_refused(context: str) -> None:
             msg["Subject"] = "[jwst-transit-authority] user refused"
             msg["From"], msg["To"] = user, to
             msg.set_content("{}\n{}\n".format(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), context))
-            with smtplib.SMTP_SSL("smtp.gmail.com", 465) as srv:
+            with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=ALERT_SMTP_TIMEOUT_S) as srv:
                 srv.login(user, password)
                 srv.send_message(msg)
         except OSError as exc:  # SMTP and TLS failures included; anything else is a defect, reported by the thread
