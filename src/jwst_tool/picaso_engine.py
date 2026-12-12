@@ -216,7 +216,7 @@ def request_key(req: dict) -> str:
             "worker": WORKER_VERSION,
             "versions": PICASO_VERSIONS,
             "ck": datacheck.PICASO_CK_MD5,
-            "data_revision": os.environ.get("JWST_TOOL_DATA_REVISION", ""),
+            "data_revision": os.environ.get("JWST_TOOL_DATA_REVISION", "").strip(),
         },
         sort_keys=True,
     )

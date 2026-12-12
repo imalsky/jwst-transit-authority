@@ -481,6 +481,21 @@ def test_data_revision_keys_the_cache_without_moving_the_unset_keys(monkeypatch)
     assert share_config.widget_state(share, "n0_{}".format)["n0_planet"] == "wasp39b"
 
 
+def test_the_picaso_key_reads_the_data_revision_as_the_spectrum_key_does(monkeypatch):
+    """A blank revision is unset and a padded one equals its stripped form, in the PICASO key too."""
+    from jwst_tool import picaso_engine
+
+    monkeypatch.delenv("JWST_TOOL_DATA_REVISION", raising=False)
+    unset = picaso_engine.request_key({"a": 1})
+    monkeypatch.setenv("JWST_TOOL_DATA_REVISION", "   ")
+    assert picaso_engine.request_key({"a": 1}) == unset
+    monkeypatch.setenv("JWST_TOOL_DATA_REVISION", "rev1")
+    stripped = picaso_engine.request_key({"a": 1})
+    assert stripped != unset
+    monkeypatch.setenv("JWST_TOOL_DATA_REVISION", " rev1 ")
+    assert picaso_engine.request_key({"a": 1}) == stripped
+
+
 def test_wasp39b_reference_state_is_the_literature_validated_one():
     # tp_mode="file" is the ONLY explicit key: everything else must still
     # default to the validated values, or the reference run has drifted.
