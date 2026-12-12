@@ -196,6 +196,10 @@ _REMOVED_PARAM_KEYS = frozenset(
 _REMOVED_TRANSPORT_KEYS = frozenset({"use_settling", "diff_esc", "top_flux", "bot_flux"})
 
 
+# Keys whose value is a collection of names: a scalar or a string would be iterated by character or fail late.
+_LIST_PARAM_KEYS = ("extra_mols", "wo_mols", "fisher_params")
+
+
 # What a custom request states itself: its system, UV spectrum, T-P mode and interior temperature. Nothing is taken from
 # another planet. A PICASO request reads no UV spectrum, so it may leave sflux out.
 CUSTOM_REQUIRED_KEYS = (
@@ -238,6 +242,12 @@ def _check_request_keys(params: dict) -> None:
             "refused, never dropped: the canonical key set is "
             "run_params._KNOWN_PARAM_KEYS."
         )
+    for key in _LIST_PARAM_KEYS:
+        v = params.get(key)
+        if v is not None and not isinstance(v, (list, tuple, set, frozenset)):
+            raise ValueError(
+                f"{key}={v!r} must be a list of names (or None); got {type(v).__name__}. Pass e.g. {key}=[...]."
+            )
 
 
 # The values the VULCAN-only settings take in a PICASO payload: the solver gates are pinned to their defaults, the

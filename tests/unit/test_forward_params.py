@@ -263,6 +263,14 @@ def test_extra_molecules_resolve_in_engine_and_unknown_refused():
         forward.canonical_params(_p(extra_mols=["PH3"]))
 
 
+@pytest.mark.parametrize("key", ["extra_mols", "wo_mols", "fisher_params"])
+def test_name_list_keys_refuse_a_scalar_or_string_by_name(key):
+    # a NaN raised TypeError ("float is not iterable") and a string was iterated by character
+    for bad in (float("nan"), "HCN", 3):
+        with pytest.raises(ValueError, match=key):
+            forward.canonical_params(_p(**{key: bad}))
+
+
 def test_vm_mol_pinned_explicitly_and_refused_without_moldiff():
     # the tool must PIN the vm_mol scheme in the canonical params (cache-
     # keyed), never inherit the upstream YAML default; False = the validated
