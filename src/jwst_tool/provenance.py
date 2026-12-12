@@ -83,11 +83,9 @@ def _versions() -> dict:
 def _marker(path: Path) -> dict:
     if not path.is_file():
         return {"name": path.name, "version": "missing", "sha256": None}
-    return {
-        "name": path.name,
-        "version": path.read_text(errors="replace").splitlines()[0].strip(),
-        "sha256": _sha256(path),
-    }
+    lines = path.read_text(errors="replace").splitlines()
+    # an empty or blank-first-line marker (a truncated sync) is recorded as such, as a missing one is
+    return {"name": path.name, "version": (lines[0].strip() if lines else "") or "empty", "sha256": _sha256(path)}
 
 
 def _file(path: Path) -> dict:

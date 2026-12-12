@@ -428,6 +428,16 @@ def test_provenance_block_is_complete_and_portable(tmp_path):
     assert rec["commit"] == "absent" and rec["directory"] is None, rec
 
 
+def test_a_truncated_version_marker_is_recorded_as_empty_not_a_crash(tmp_path):
+    from jwst_tool import provenance
+
+    for text, version in (("", "empty"), ("\n2026.7\n", "empty"), ("2026.7\n", "2026.7")):
+        marker = tmp_path / "VERSION_DATA"
+        marker.write_text(text)
+        assert provenance._marker(marker)["version"] == version, repr(text)
+    assert provenance._marker(tmp_path / "absent")["version"] == "missing"
+
+
 def test_combos_round_trip_and_invalid_entries_are_refused():
     """Named mode combinations restore to the K('combos') session key; an
     unknown mode, a nameless combination, a duplicate name, or a name that
