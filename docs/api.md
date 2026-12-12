@@ -113,7 +113,7 @@ Method: [forecast_statistics.md](forecast_statistics.md), sections `fisher` and 
 | `adjoint_diag.run_adjoint(params, species, log=print)` | `Path` of the adjoint npz. VULCAN only. Refused for condensation. See [forward_model.md](forward_model.md), section `adjoint_diag`. |
 | `adjoint_diag.load_result(params, species)`, `adjoint_key(params, species)`, `cache_path(params, species)` | The light cache API (no JAX): the cached npz dict or `None`, its key, its path. |
 | `stellar.phoenix_surface_flux(nu_edges, teff, logg, feh, log=print)` | Stellar surface flux per band, erg s^-1 cm^-2 per cm^-1. `nu_edges` in cm^-1. |
-| `share_config.build_share(canon, goal, observation, tp_table_text=None, floor_table=None, cloud_top_bar=None)` | The configuration dict (format `share_config.SHARE_FORMAT`). |
+| `share_config.build_share(canon, goal, observation, tp_table_path=None, floor_table=None, cloud_top_bar=None)` | The configuration dict (format `share_config.SHARE_FORMAT`). |
 | `share_config.widget_state(cfg, key)` | The widget session-state mapping of a configuration, or a raise. Nothing is applied partly. |
 | `provenance.snapshot(random_seed=None)` | Path-free code and data identity. |
 | `datacheck.full_report(base_mols=None, extra_mols=None, deep=False)`, `format_report(report)`, `required_ok(report)` | The data report behind `jwst-tool data`. |

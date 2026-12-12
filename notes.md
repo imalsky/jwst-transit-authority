@@ -630,6 +630,8 @@ lnKzz refused; metallicity capped at 10x; picaso 4.1 pinned; climate redistribut
 - Restore reads `canonical_params`' OUTPUT and refuses by name, never drops. Files that
   enable condensation or boundary terms, or gray + emission, are refused: pinning them
   off would show a successful restore of a different atmosphere.
+- A share file embeds an uploaded T-P table as its own bytes (`build_share(tp_table_path=...)`), because a newline-
+  translating read changes a CRLF table's hash, so the restored run would have another `tp_file_sha1` and cache key.
 - The "Chemistry engine" selector opens Step 2; PICASO widgets carry a `picaso` key
   infix; under PICASO the method is a disabled FD-only widget on its own key.
 - CSVs start with one `# provenance:` line and carry the page's caveats as `# caveat:`

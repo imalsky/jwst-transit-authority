@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import os
 import re
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from jwst_tool import fisher, instruments as ins, model_defs, picaso_engine, planets, provenance, run_params, tp_tables
@@ -112,7 +113,7 @@ def build_share(
     canon: dict,
     goal: dict,
     observation: dict,
-    tp_table_text: str | None = None,
+    tp_table_path: str | Path | None = None,
     floor_table: list | None = None,
     cloud_top_bar: float | None = None,
 ) -> dict:
@@ -144,8 +145,10 @@ def build_share(
     # transmission, so the mapping's T_eq cannot be rebuilt from it.
     if cloud_top_bar and canon["cloud_on"]:
         share["cloud_top_bar"] = float(cloud_top_bar)
-    if tp_table_text:
-        share["tp_table_text"] = str(tp_table_text)
+    if tp_table_path:
+        # Bytes, not read_text(): its newline translation would change a CRLF table's hash, so the restored run would
+        # not be the run that wrote the file.
+        share["tp_table_text"] = Path(tp_table_path).read_bytes().decode()
     if floor_table:
         share["floor_table"] = [[float(a), float(b)] for a, b in floor_table]
     return share

@@ -474,7 +474,7 @@ def render_run_row(run_slot: Slot, req: RunRequest, a: Atmosphere, o: Observatio
             canon=req.canon,
             goal=req.goal_meta,
             observation=req.obs_meta,
-            tp_table_text=(Path(a.profile.tp_file_path).read_text() if a.profile.tp_file_path else None),
+            tp_table_path=a.profile.tp_file_path or None,
             floor_table=(np.asarray(o.noise.floor_table).tolist() if o.noise.floor_table is not None else None),
             cloud_top_bar=a.clouds.cloud_top_bar,
         )

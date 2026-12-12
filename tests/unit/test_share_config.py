@@ -717,3 +717,20 @@ def test_a_fractional_integer_setting_is_refused_never_truncated(field, value):
         share_config.widget_state(share, _key)
     share = share_config.build_share(_canon(), {}, {field: float(int(value))})
     assert share_config.widget_state(share, _key)
+
+
+def test_a_crlf_table_keeps_its_hash_through_the_configuration_file(tmp_path):
+    """The embedded table is the upload's own bytes, so the restored run has the writer's tp_file_sha1."""
+    src = tmp_path / "crlf.txt"
+    src.write_bytes(_table(tmp_path).read_text().replace("\n", "\r\n").encode())
+    canon = forward.canonical_params(
+        dict(planet="wasp39b", tp_mode="file", tp_file=model_defs.TP_FILE_UPLOAD, tp_file_path=str(src))
+    )
+    share = share_config.build_share(canon, goal={}, observation={}, tp_table_path=src)
+    state = share_config.widget_state(share, _key)
+    restored = forward.canonical_params(
+        dict(
+            planet="wasp39b", tp_mode="file", tp_file=model_defs.TP_FILE_UPLOAD, tp_file_path=state["restored_tp_path"]
+        )
+    )
+    assert restored["tp_file_sha1"] == canon["tp_file_sha1"]
