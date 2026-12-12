@@ -196,8 +196,8 @@ names the code state it was measured on.
   ~100 K hot through the SO2 zone with Kzz 3.8-48x low above 1 mbar and reads SO2 at 2.1
   sigma against the published 4.5-4.8. HD 189733 b's table does not certify at defaults;
   HD 209458 b's is refused (2997 K, above the 2980 K opacity ceiling).
-- Guillot `kappa_IR` -2.0; `T_irr` defaults per planet from the registry's star and
-  orbit; emission uses the DAYSIDE T_irr (x 2^0.25): planet-average T_irr puts the HD
+- Guillot `kappa_IR` -2.0; `T_irr` defaults from the request's star and orbit (the registry's unless the request
+  edits them, in the API and the sidebar alike); emission uses the DAYSIDE T_irr (x 2^0.25): planet-average T_irr puts the HD
   189733 b eclipse 28-49% low (chi2/N 934 -> 31 against Inglis et al. 2024).
 - `Tint` default (`planets.default_tint`; API, GUI and the PICASO climate), the maintainer's choice from v64: a
   published value where the registry has one (WASP-107 b 460 K, Sing et al. 2024), else `TINT_DEFAULT_K` 300 K. A
@@ -755,6 +755,12 @@ Standing maintainer decisions; the measurements sit in the section named.
   published convention; a table must reach it unless its registry entry declares the flat extension, as WASP-39 b's
   does (v64; "Structure: T-P, Kzz, gravity anchor, model top").
 - The T_int default is 300 K where the registry has no published value (v64; same section).
+- The maintainer decided: the Guillot T_irr default reads the request's own star and orbit, so an edited `orbit_au`,
+  `rstar_rsun` or `star_teff` on a registry planet moves it in `canonical_params` and in the sidebar, because a
+  registry value silently ignored an edited system. Unedited, every registry default and cache key is unchanged
+  (eight cases, four planets in both modes [M]), so `_VERSION` did not move: a payload carries its T_irr. The sidebar's
+  untouched T_irr now follows the system and the transit-eclipse switch for registry planets as it did for a custom
+  planet; a typed or loaded value is never moved (same section).
 - The maintainer decided: a tabulated Kzz column (`kzz_mode='file'`) takes `KZZ_CONST_RANGE`, the constant-Kzz range,
   on every row of the table and before `kzz_x`, refused naming the row, its pressure and the value
   (`param_checks.check_kzz`), because an out-of-range column otherwise spends the solver budget before the certificate

@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from param_helpers import _custom, _table
 
-from jwst_tool import forward, jacobian, picaso_engine as pe, share_config
+from jwst_tool import forward, jacobian, picaso_engine as pe, planets, share_config
 
 # Guillot T_irr defaults (K) of every registry planet, transmission and emission: removing the clip moved none.
 _REGISTRY_TIRR = {
@@ -69,8 +69,9 @@ _WIDGETS = [
     ("feh", "star_feh", float, {"science_mode": "emission"}),
     ("rp", "rp_rjup", float, {}),
     ("g", "gs_cgs", lambda v: 100.0 * v, {}),
-    ("rstar", "rstar_rsun", float, {}),
-    ("a", "orbit_au", float, {}),
+    # a stated Tirr: the range ends would move the Guillot default out of its own range
+    ("rstar", "rstar_rsun", float, {"Tirr": 1600.0}),
+    ("a", "orbit_au", float, {"Tirr": 1600.0}),
     ("tirr", "Tirr", float, {}),
     ("tint", "Tint", float, {}),
     ("lk", "log_kappa", float, {}),
@@ -317,8 +318,6 @@ def test_the_sidebar_opens_wasp39b_on_its_table_and_refuses_an_undeclared_short_
     pytest.importorskip("streamlit")
     from app_helpers import run_app
 
-    from jwst_tool import planets
-
     at = run_app()
     # a lane without the RT stack shows its required-data banner as an error too, so only refusals count
     refused = [e.value for e in at.error if e.value.startswith("Cannot run with the current settings")]
@@ -396,3 +395,34 @@ def test_a_mistyped_setting_is_refused_by_name_and_value(key, bad, match):
     if key == "use_photo":  # the PICASO inert-setting check reads the same flag
         with pytest.raises(ValueError, match="not a boolean"):
             forward.canonical_params({**_GUILLOT, "chem_provider": "picaso", key: bad})
+
+
+def test_an_edited_system_moves_a_registry_planets_tirr_default_in_the_api_and_the_sidebar():
+    """An overridden orbit, stellar radius or temperature on a registry planet sets its Guillot T_irr default, as a
+    custom planet's does; untouched, every registry default stays as pinned above. A typed T_irr is never moved."""
+    p = planets.PLANETS["wasp39b"]
+    edits = (("orbit_au", "a", 0.03), ("rstar_rsun", "rstar", 1.2), ("star_teff", "teff", 6000.0))
+    want = {}
+    for key, _widget, value in edits:
+        system = {"star_teff": p["star"]["teff"], "rstar_rsun": p["rstar_rsun"], "orbit_au": p["orbit_au"], key: value}
+        for i, mode in enumerate(("transmission", "emission")):
+            tirr = planets.default_tirr(p, system=system, science_mode=mode)
+            assert tirr != _REGISTRY_TIRR["wasp39b"][i]
+            cp = forward.canonical_params(dict(_GUILLOT, science_mode=mode, **{key: value}))
+            assert cp["Tirr"] == tirr, (key, mode)
+        want[key] = planets.default_tirr(p, system=system)
+    pytest.importorskip("streamlit")
+    from app_helpers import run_app
+
+    at = run_app()
+    at.selectbox(key="n0_wasp39b_tp").set_value("guillot").run()
+    assert at.number_input(key="n0_wasp39b_tirr").value == _REGISTRY_TIRR["wasp39b"][0]
+    for key, widget, value in edits:
+        at.number_input(key=f"n0_wasp39b_{widget}").set_value(value).run()
+        assert at.number_input(key="n0_wasp39b_tirr").value == want[key], key
+        back = {"a": p["orbit_au"], "rstar": p["rstar_rsun"], "teff": p["star"]["teff"]}[widget]
+        at.number_input(key=f"n0_wasp39b_{widget}").set_value(back).run()
+    assert at.number_input(key="n0_wasp39b_tirr").value == _REGISTRY_TIRR["wasp39b"][0]
+    at.number_input(key="n0_wasp39b_tirr").set_value(1500.0).run()
+    at.number_input(key="n0_wasp39b_a").set_value(0.03).run()
+    assert at.number_input(key="n0_wasp39b_tirr").value == 1500.0

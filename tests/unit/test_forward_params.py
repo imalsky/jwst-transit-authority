@@ -433,7 +433,7 @@ def test_chem_key_separates_chemistry_from_rt_only_edits():
         dict(cloud_on=True, log_kappa_cloud=-1.0),
         dict(wo_mols=["H2O"]),
         dict(fisher_params=["lnZ"], jac_method="ad"),
-        dict(star_teff=5300.0),
+        dict(star_teff=5300.0, Tirr=model_defs.default_tirr("wasp39b")),  # unstated, the star sets the Guillot T_irr
         dict(rt_integration="trapezoid"),
     ):
         assert model_cache.chem_key(_p(**kw)) == k0, kw

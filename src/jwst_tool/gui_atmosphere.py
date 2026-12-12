@@ -45,18 +45,17 @@ def _engine_section() -> tuple[bool, str]:
 _TINT_HELP = f"Default: the planet's published value where one exists, else {planets.TINT_DEFAULT_K:g} K."
 
 
-def _seed_follow(key: str, auto_key: str, seed: float | None, follow: bool) -> None:
+def _seed_follow(key: str, auto_key: str, seed: float | None) -> None:
     """Seed a widget key with its derived default; ``auto_key`` holds the last seed.
 
-    With ``follow``, a value still equal to the last seed tracks the new one and the first manual edit breaks the link,
-    so the default does not freeze at the first render. An empty widget refills once the seed is valid. The key is
-    always seeded here, so the widget takes no ``value=`` default.
+    A value still equal to the last seed tracks the new one and the first manual edit breaks the link, so the default
+    does not freeze at the first render. An empty widget refills once the seed is valid. The key is always seeded here,
+    so the widget takes no ``value=`` default.
     """
-    if follow:
-        prev_auto = st.session_state.get(auto_key)
-        if prev_auto is not None and st.session_state.get(key) == prev_auto:
-            st.session_state[key] = seed
-        st.session_state[auto_key] = seed
+    prev_auto = st.session_state.get(auto_key)
+    if prev_auto is not None and st.session_state.get(key) == prev_auto:
+        st.session_state[key] = seed
+    st.session_state[auto_key] = seed
     if st.session_state.get(key) is None:
         st.session_state[key] = seed
 
@@ -68,20 +67,18 @@ def _tint_box(target: Target, tp_kwargs: dict) -> None:
 
 def _guillot_boxes(target: Target) -> dict:
     """Draw the Guillot (2010) profile's settings."""
-    planet_key, pdef, science_mode, k = target.planet_key, target.pdef, target.science_mode, target.k
+    pdef, science_mode, k = target.pdef, target.science_mode, target.k
     teff, rstar, orbit_au = target.teff, target.rstar, target.orbit_au
     tp_kwargs = {}
     # one definition shared with canonical_params, so the widget and
-    # API defaults cannot drift apart
+    # API defaults cannot drift apart; the system is the sidebar's, edited or not
     tirr0 = planets.default_tirr(
-        pdef,
-        system=(dict(star_teff=teff, rstar_rsun=rstar, orbit_au=orbit_au) if planet_key == "custom" else None),
-        science_mode=science_mode,
+        pdef, system=dict(star_teff=teff, rstar_rsun=rstar, orbit_au=orbit_au), science_mode=science_mode
     )
     # A default outside the supported range leaves the widget empty with the
     # API's refusal beside it, never a clipped number.
     tirr_error = planets.tirr_refusal(tirr0, derived=True)
-    _seed_follow(k("tirr"), k("tirr_auto"), None if tirr_error else tirr0, planet_key == "custom")
+    _seed_follow(k("tirr"), k("tirr_auto"), None if tirr_error else tirr0)
     tirr = st.number_input("T_irr (K)", *_W["tirr"], step=planets.TIRR_STEP_K, key=k("tirr"))
     if tirr is None:
         # no Tirr in the request: canonical_params refuses with the same sentence

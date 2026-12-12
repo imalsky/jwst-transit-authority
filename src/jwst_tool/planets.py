@@ -260,10 +260,10 @@ TIRR_STEP_K = 20.0
 def default_tirr(planet: dict, system: dict | None = None, science_mode: str = "transmission") -> float:
     """Guillot T_irr default: sqrt(2) * T_eq on the GUI's 20 K step grid, never clipped (check_tirr refuses it).
 
-    T_eq is always DERIVED from the star and orbit, never stored: for registry
-    entries from their own ``star["teff"]``/``rstar_rsun``/``orbit_au``, for
-    the CUSTOM planet from the ``system`` the caller passes (otherwise an
-    untouched custom T_irr silently keeps WASP-39 b's temperature).
+    T_eq is always DERIVED from the star and orbit, never stored: from the
+    ``system`` the caller passes (the request's or the sidebar's values, so an
+    edited orbit or star moves it), else from the registry entry's own
+    ``star["teff"]``/``rstar_rsun``/``orbit_au``.
 
     EMISSION takes the DAYSIDE value, T_eq * 2**0.25: a published equilibrium
     temperature assumes full redistribution, which is right for a terminator

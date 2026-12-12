@@ -282,14 +282,10 @@ def chem_p_span_dyn(cp: dict) -> tuple:
 def default_tirr(planet: str, system: dict | None = None, science_mode: str = "transmission") -> float:
     """Guillot T_irr default for ``planet``.
 
-    Sqrt(2) * T_eq, GUI-identical (planets.default_tirr is the single definition both sides call). For the custom
-    planet pass ``system`` (star_teff, rstar_rsun, orbit_au).
+    Sqrt(2) * T_eq, GUI-identical (planets.default_tirr is the single definition both sides call). ``system``
+    (star_teff, rstar_rsun, orbit_au) is the request's own, edited or not; without it a registry planet uses its entry.
     """
-    return planets.default_tirr(
-        planets.PLANETS.get(planet, {}),
-        system=(system if planet not in planets.PLANETS else None),
-        science_mode=science_mode,
-    )
+    return planets.default_tirr(planets.PLANETS.get(planet, {}), system=system, science_mode=science_mode)
 
 
 def active_molecules(cp: dict) -> list[str]:
