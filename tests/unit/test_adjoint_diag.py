@@ -76,3 +76,39 @@ def test_run_adjoint_refuses_condensing_states():
 
     with pytest.raises(RuntimeError, match="condensing state"):
         adjoint_diag.run_adjoint(_p(use_condense=True, network="sncho"), "SO2", log=lambda *a: None)
+
+
+def test_temperature_sensitivity_rebuilds_rates_from_the_parsed_network():
+    # rates_jax.build_rate_array reads the parsed Network (rate laws, thermo); the
+    # packed NetworkArrays the adjoint solver takes has none of that
+    import jax.numpy as jnp
+    from vulcan3 import chem_funs
+
+    nz = 3
+
+    class _Atm(SimpleNamespace):
+        def _replace(self, **kw):
+            return _Atm(**{**vars(self), **kw})
+
+    class _Ssg:
+        def steady_state_input_sensitivity(self, loss_fn, y, k_arr, atm, net, T, rebuild, **kw):
+            k, _ = rebuild(jnp.full(nz, 1000.0))
+            assert k.shape[1] == nz
+            return np.zeros(nz), {"rebuild_consistency": {"k": 0.0}, "resid_median": 0.0}
+
+    cfg = SimpleNamespace(network=chem_funs._CFG.network, remove_list=[], use_lowT_limit_rates=False)
+    atm = _Atm(M=np.full(nz, 1.0e15), Tco=np.full(nz, 1000.0))
+    c = adjoint_diag._Converged(
+        _Ssg(),
+        None,
+        np.zeros((chem_funs.NETWORK.is_photo.size, nz)),
+        atm,
+        chem_funs.NET_JAX,
+        SimpleNamespace(config=cfg),
+        None,
+        None,
+        None,
+        None,
+        lambda msg: None,
+    )
+    adjoint_diag._temperature_sensitivity(c, {"use_photo": False}, chem_funs.NETWORK, {})

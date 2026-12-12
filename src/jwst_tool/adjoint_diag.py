@@ -228,7 +228,7 @@ def _temperature_sensitivity(c: _Converged, cp: dict, network: Any, sens_kwargs:
 
     def rebuild(T: AnyArray) -> tuple:
         M = pco_j / (kb * T)
-        k = rates_jax.build_rate_array(c.net, T, M, nasa9_j, remove_list, use_lowT_caps=use_caps)
+        k = rates_jax.build_rate_array(network, T, M, nasa9_j, remove_list, use_lowT_caps=use_caps)
         if cp["use_photo"]:
             k = jnp.where(photo_rows[:, None], k_arr_j, k)
         return k, c.atm_step._replace(Tco=T, Ti=0.5 * (T[:-1] + T[1:]), M=M)
