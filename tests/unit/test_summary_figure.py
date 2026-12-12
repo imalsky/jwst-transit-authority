@@ -243,6 +243,17 @@ def test_validation_is_loud():
             summary_figure.compose_summary_figure(
                 _spectrum(with_points=False), posterior_panels=[_panel_sized()], panel_xlims=[bad_pair]
             )
+    # a log-axis (C/O) window must be positive: the axis cannot show lo <= 0
+    from jwst_tool import posteriors
+
+    c = posteriors.ln_gaussian_curve(0.55, 0.0745)
+    curve = dict(theta=c["theta"], pdf=c["pdf"], mu=0.55, sigma=0.04, sigma_ln=0.0745, curve_family="ln_gaussian")
+    with pytest.raises(ValueError, match="log axis and needs lo > 0"):
+        summary_figure.compose_summary_figure(
+            _spectrum(with_points=False),
+            posterior_panels=[dict(axis_label="C/O", center=0.55, curves=[dict(curve, label="m", color="#333333")])],
+            panel_xlims=[(-1.0, 1.0)],
+        )
 
 
 def test_ln_gaussian_panel_is_log_scaled_with_physical_ticks():

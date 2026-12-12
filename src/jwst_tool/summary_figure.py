@@ -569,6 +569,16 @@ def _validate_xlims(panel_xlims: list | None) -> list:
     return xlims
 
 
+def _refuse_nonpositive_log_xlims(panels: list[dict], xlims: list) -> None:
+    """Refuse a window with lo <= 0 on a panel that draws on a log axis (the all-ln_gaussian C/O panel)."""
+    for i, (pan, v) in enumerate(zip(panels, xlims, strict=False)):
+        on_log_axis = pan["curves"] and all(c.get("curve_family") == "ln_gaussian" for c in pan["curves"])
+        if v is not None and on_log_axis and v[0] <= 0.0:
+            raise ValueError(
+                f"compose_summary_figure: panel_xlims[{i}]={v} is on a log axis and needs lo > 0: give a positive lo."
+            )
+
+
 def compose_summary_figure(
     spectrum: dict, posterior_panels: list | None = None, panel_xlims: list | None = None, caveats: Sequence[str] = ()
 ) -> Figure:
@@ -581,6 +591,7 @@ def compose_summary_figure(
     spec = _validate_spectrum(spectrum)
     panels = _validate_panels(posterior_panels)
     xlims = _validate_xlims(panel_xlims)
+    _refuse_nonpositive_log_xlims(panels, xlims)
 
     # render_lock covers both hazards: the style context mutates global rcParams, and layout measures mathtext through
     # the process-global parser (docs/gui_and_sharing.md, section `plotting`). Reentrant.
