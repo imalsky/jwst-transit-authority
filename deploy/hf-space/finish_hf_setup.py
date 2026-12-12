@@ -76,6 +76,17 @@ def main() -> int:
     if not token:
         die("not logged in -- run `hf auth login` first (token from hf.co/settings/tokens), then re-run this script")
 
+    # Read before any remote change, so a missing token costs no half-made Space.
+    # NEVER the login token: it is write-scoped over every repo this account
+    # owns, and the Space only ever READS the dataset.
+    read_token = os.environ.get("HF_DATASET_READ_TOKEN", "").strip()
+    if not read_token:
+        die(
+            "HF_DATASET_READ_TOKEN is unset -- create a fine-grained READ "
+            "token at hf.co/settings/tokens scoped to the dataset repo "
+            "only, export it, and re-run"
+        )
+
     api = HfApi()
     user = api.whoami()["name"]
     dataset = os.environ.get("DATASET_REPO", f"{user}/vulcan-jwst-tool-data")
@@ -158,15 +169,6 @@ def main() -> int:
         print(f"pushed {HERE.name}/ contents to the Space repo")
 
         step("configuring Space secrets/variables")
-        # NEVER the login token: it is write-scoped over every repo this
-        # account owns, and the Space only ever READS the dataset.
-        read_token = os.environ.get("HF_DATASET_READ_TOKEN", "").strip()
-        if not read_token:
-            die(
-                "HF_DATASET_READ_TOKEN is unset -- create a fine-grained READ "
-                "token at hf.co/settings/tokens scoped to the dataset repo "
-                "only, export it, and re-run"
-            )
         api.add_space_secret(space, "HF_TOKEN", read_token)
         print("HF_TOKEN secret set from HF_DATASET_READ_TOKEN.")
         if dataset != f"{user}/vulcan-jwst-tool-data":
