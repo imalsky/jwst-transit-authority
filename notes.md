@@ -206,9 +206,9 @@ names the code state it was measured on.
   T_eq 700-2800 K and 100 K elsewhere: fitted above about 0.5 M_J, where WASP-39 b is not, and stepping from 100 K to
   45 K at T_eq 700 K. Its defaults moved to 300 K: WASP-39 b 356, HD 189733 b 376, HD 209458 b 570 K [I, the formula].
   T_irr defaults (K, transit / eclipse, test-pinned): WASP-39 b 1620 / 1940, HD 189733 b 1700 / 2020, HD 209458 b
-  2040 / 2440, WASP-107 b 1040 / 1240 [M]. Every registry Guillot default stays inside `T_WINDOW` in both modes at the catalogue g and
-  at 1.25 g: WASP-39 b 997-2098 K, HD 189733 b 1021-2104, HD 209458 b 1263-2609, WASP-107 b 653-1930 [M, profile only,
-  v64].
+  2040 / 2440, WASP-107 b 1040 / 1240 [M]. Every registry Guillot default stayed inside `T_WINDOW` in both modes at the catalogue g
+  and at 1.25 g: WASP-39 b 997-2098 K, HD 189733 b 1021-2104, HD 209458 b 1263-2609, WASP-107 b 653-1930 [M, profile
+  only, on the v64 system values and defaults, not re-measured on the current ones].
 - One gravity per run: the catalogue (Rp, g) pair is converted to the chemistry's anchor
   pressure before it reaches VULCAN (`chem_build.assemble_chem`; vulcan3 anchors g near 1 bar). On
   W39b (anchor 0.923 bar) R -6.7%, g +14.9%. mu comes from one probe build (2.30 is 0.62%
@@ -761,9 +761,10 @@ Standing maintainer decisions; the measurements sit in the section named.
 - The maintainer decided: the Guillot T_irr default reads the request's own star and orbit, so an edited `orbit_au`,
   `rstar_rsun` or `star_teff` on a registry planet moves it in `canonical_params` and in the sidebar, because a
   registry value silently ignored an edited system. Unedited, every registry default and cache key is unchanged
-  (eight cases, four planets in both modes [M]), so `_VERSION` did not move: a payload carries its T_irr. The sidebar's
-  untouched T_irr now follows the system and the transit-eclipse switch for registry planets as it did for a custom
-  planet; a typed or loaded value is never moved (same section).
+  (eight cases, four planets in both modes [M]), so `_VERSION` did not move: a payload carries its T_irr. A side
+  effect, not part of the decision: the sidebar's untouched T_irr on a registry planet now also follows the
+  transit-eclipse switch (WASP-39 b 1620 to 1940 K [M]), as a custom planet's did; a typed or loaded value is never
+  moved (same section).
 - The maintainer decided: a tabulated Kzz column (`kzz_mode='file'`) takes `KZZ_CONST_RANGE`, the constant-Kzz range,
   on every row of the table and before `kzz_x`, refused naming the row, its pressure and the value
   (`param_checks.check_kzz`), because an out-of-range column otherwise spends the solver budget before the certificate
