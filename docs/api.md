@@ -27,7 +27,7 @@ Method: [forward_model.md](forward_model.md).
 | `model_cache.cache_path(params)` | request dict | Path of the spectrum entry. |
 | `model_cache.chem_key(params)`, `chem_cache_path(params)` | request dict | Key and path of the chemistry-column entry (VULCAN only). |
 | `model_cache.load_result(params)` | request dict | Dict of arrays, or `None` on a miss. The key list is in the function's docstring. |
-| `model_cache.load_cached_npz(path)` | `Path` | Dict of arrays, or `None`. An unreadable file is moved aside. |
+| `model_cache.load_cached_npz(p)` | `Path` | Dict of arrays, or `None`. An unreadable file is moved aside. |
 
 `forward.__all__` also exports `EXTRA_MOLECULES`, `EXTRA_MOLECULES_DEFAULT`, `MOLECULES`, `MODEL_CACHE` and `_VERSION`.
 `forward` is also the worker: `python -m jwst_tool.forward params.json`.

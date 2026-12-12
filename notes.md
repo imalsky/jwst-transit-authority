@@ -16,25 +16,24 @@ names the code state it was measured on.
   findings name no jax, numpy or scipy pin [M]). The root env has drifted from the lock (30 other pins differ and
   10 are absent, huggingface_hub and pooch among them), so `make_app_lock.py` cannot regenerate it there.
   The running Space is deployed from these pins (Space commit 045e4f8): stage RUNNING on that commit, the build
-  log's three BUILD_INFO lines name the pinned commits, and `/_stcore/health` answers ok [M]. Before it the Space
-  ran tool b23df79 (0.72.0). All 71 files the boot markers name were on the dataset repo at the deploy [M].
+  log's three BUILD_INFO lines name the pinned commits, and `/_stcore/health` answers ok [M]. All 71 files the boot
+  markers name were on the dataset repo at the deploy [M].
 - Cache versions: `model_defs._VERSION` 66, `noise.WORKER_VERSION` 12,
   `adjoint_diag._ADJ_VERSION` 4, `picaso_engine.WORKER_VERSION` 4. Default keys:
   transmission `1270fd3a8d128342` (test-pinned), emission `388e3f50ccac54c4`.
 - Fixtures `w39b_v66_reference.npz`, `w39b_picaso_reference.npz` (pinned engines, daw, 10 CPUs each; 13 min, PICASO 64
-  min). The v66 VULCAN reference equals the v65 one to 0.0000 ppm in both modes [M]: v66 is the pin move alone.
-  v65 against v64 at R = 100: VULCAN transit +25.2 ppm median (max 26.5 at 2.90 um, SO2 band +22.6), eclipse -13.2
-  ppm median (-3.7%, max 41.9 at 5.13 um); PICASO transit +7.4 median (max 48.4 at 3.34 um), eclipse -25.6 (-6.3%,
-  max 67.2 at 4.83 um) [M].
-- The installed editable metadata in the root env reads vulcan-forward 0.39.0 [M]; the floor stays 0.33.0.
+  min).
+- The installed editable metadata in the root env reads vulcan-forward 0.39.0 and vulcan3 0.20.0 [M], past the
+  pins; the floors stay.
 - Tests. Normal suite `python -m pytest tests -q -n 6`; `tests/conftest.py` defaults
   `JAX_PLATFORMS=cpu` and points an unset `JWST_TOOL_OUTPUT_DIR` at a throwaway
-  directory. `tests` at v65 on the laptop (6 workers): 588 passed, 13 skipped [M]. CI
+  directory. `tests` at v66 (tool f54ef7f) on daw, 6 workers: 624 passed, 13 skipped in 51 s [M] (one skip is the
+  data-root check, with `VULCAN_FORWARD_DATA` unset). CI
   runs the unit suite on Python 3.10-3.12 plus a GUI-smoke job; `full-stack-smoke.yml`
   runs by hand. Slow tier (`JWST_TOOL_RUN_SLOW=1`), one thread per worker:
   `pytest tests -q -n 14 --dist worksteal` (CLAUDE.md). At v66 (tool b12dc96) on the pinned engines, 14 workers on 15 CPUs: 608
   passed in 4736 s (1:18:56) [M]; longest the emission AD closure 3348 s and at cadence 1 2733 s, TOI-7169 b 2449 s,
-  PICASO e2e eclipse 2052 s and transit 1991 s (at v65 4522 s; at v64 on 18 cores 2919 s).
+  PICASO e2e eclipse 2052 s and transit 1991 s.
   At v63 (vulcan-forward 07f936d, vulcan3 362d642) a cold rerun of the VULCAN reference is bitwise equal
   to it on the reference's own CPU affinity (10 cores; transit 1127 steps, eclipse 1942), and
   not on 5 cores (eclipse 3140 steps, 0.011 ppm at R = 100; transit 1.5e-7 ppm) [M]: the
@@ -206,8 +205,8 @@ names the code state it was measured on.
   chemistry cache. The GUI always states it. v63 used the Thorngren, Gao & Fortney (2019) hot-Jupiter relation inside
   T_eq 700-2800 K and 100 K elsewhere: fitted above about 0.5 M_J, where WASP-39 b is not, and stepping from 100 K to
   45 K at T_eq 700 K. Its defaults moved to 300 K: WASP-39 b 356, HD 189733 b 376, HD 209458 b 570 K [I, the formula].
-  T_irr defaults (K, transit / eclipse): WASP-39 b 1640 / 1960, HD 189733 b 1680 / 2000, HD 209458 b 2080 / 2480,
-  WASP-107 b 1040 / 1240. Every registry Guillot default stays inside `T_WINDOW` in both modes at the catalogue g and
+  T_irr defaults (K, transit / eclipse, test-pinned): WASP-39 b 1620 / 1940, HD 189733 b 1700 / 2020, HD 209458 b
+  2040 / 2440, WASP-107 b 1040 / 1240 [M]. Every registry Guillot default stays inside `T_WINDOW` in both modes at the catalogue g and
   at 1.25 g: WASP-39 b 997-2098 K, HD 189733 b 1021-2104, HD 209458 b 1263-2609, WASP-107 b 653-1930 [M, profile only,
   v64].
 - One gravity per run: the catalogue (Rp, g) pair is converted to the chemistry's anchor
@@ -506,7 +505,11 @@ The closure gate is corr > 0.99 and scale within 15%; the FD self-check is the h
   `tint_from_default`) `e6740cd97004d730` / `b482928cce0eeca8`; v65 (the second survey campaign's system values and UV
   files for the four shared planets, engine pins at vulcan3 6698920 and vulcan-forward f7fc352) `7f7f56ec2ef7cdba` /
   `0d0739f861cf8435` (the values: "Structure: T-P, Kzz, gravity anchor, model top"); v66 (engine pins at vulcan3
-  5cf7093 and vulcan-forward afa6f98, no spectrum moved) the current keys ("Current state").
+  5cf7093 and vulcan-forward afa6f98) the current keys ("Current state").
+- v65 against v64 at R = 100: VULCAN transit +25.2 ppm median (max 26.5 at 2.90 um, SO2 band +22.6), eclipse -13.2
+  ppm median (-3.7%, max 41.9 at 5.13 um); PICASO transit +7.4 median (max 48.4 at 3.34 um), eclipse -25.6 (-6.3%,
+  max 67.2 at 4.83 um) [M]. v66 against v65: the VULCAN reference equal to 0.0000 ppm in both modes [M], the pin move
+  alone.
 - The review pass of v63 (keys `6142809ab7cffe07` / `45d2a4c73f6ef7dc`: the four dead transport keys left the payload,
   and gs_cgs keeps two decimals, so WASP-39 b runs g 390.58, not 390.6) moved the references by at most 0.361 ppm
   (VULCAN transit, at 1.06 um, median -0.315), 0.030 (VULCAN eclipse), 0.368 / 0.035 (PICASO transit / eclipse) at

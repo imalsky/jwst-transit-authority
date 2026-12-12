@@ -93,7 +93,7 @@ skill; policy: the project-root `CLAUDE.md`.
 - `sncho2025` is the default network (`model_defs.DEFAULT_NETWORK`); `sncho` (the 2021 file) and `ncho` stay selectable.
 - Condensation requires `sncho`. It is detection-only and API-only (the GUI pins it off; `share_config` refuses files
   that enable it), refused with any Jacobian, photolysis off or moldiff off. Settling, escape and boundary fluxes are
-  removed: from v63 their four keys are absent from the payload and a request naming one is refused by name.
+  removed: their four keys are absent from the payload and a request naming one is refused by name.
 
 ### Certificates
 
@@ -153,8 +153,8 @@ skill; policy: the project-root `CLAUDE.md`.
 
 - Correlated-k over the published ExoMolOP k-tables is the only opacity path; the removed line-by-line and Mie keys are
   refused by name. `run_model` verifies the engine's echo of every RT knob: never drop an echo check.
-- Species with no k-table are not offered (`_NO_EXOMOLOP_TABLE`). Never widen `EXTRA_MOLECULES_DEFAULT` without a
-  measured ppm impact; widening either molecule list is a deploy change (re-run `upload_data.sh`).
+- Species with no k-table are not offered (`model_defs.NO_EXOMOLOP_TABLE`). Never widen `EXTRA_MOLECULES_DEFAULT`
+  without a measured ppm impact; widening either molecule list is a deploy change (re-run `upload_data.sh`).
 - `test_app_smoke` fails on a blank or placeholder "Data sources" DOI (`oracle.md` "Sources are cited"). Curate
   k-table DOIs in vulcan-forward's `fetch_exomolop._DATASET_DOI`, never in the GUI. A new `SFLUX_CHOICES` entry needs a
   `planets.SFLUX_SOURCES` entry.
