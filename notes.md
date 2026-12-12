@@ -681,7 +681,8 @@ lnKzz refused; metallicity capped at 10x; picaso 4.1 pinned; climate redistribut
   promised wait.
 - Refusal alerts: `runlimit.notify_refused` mails `ALERT_TO` from `ALERT_SMTP_USER`
   (secret `ALERT_SMTP_PASS`) when every slot is busy or a parameter set is illegal; one
-  mail per hour per instance, never raising; off unless all three are set.
+  mail per hour per instance (the hourly check and its stamp run under one lock, so a burst of refusals sends one),
+  never raising; off unless all three are set.
 - Default-run warm: after the foreground warm-up, `entrypoint.sh` drives one AppTest per
   engine that clicks Run, so both default runs land in the shared cache under a
   visitor's exact key. On daw: cold vulcan 942 s, picaso 6192 s. On the primary vulcan
@@ -780,7 +781,8 @@ Standing maintainer decisions; the measurements sit in the section named.
   registry value; WASP-107 b's 305.14 used to become 305.1); a fraction where an integer
   belongs (`nz`, a share file's n_transits, r_bin, seed) is refused, never truncated. The canonical booleans take only
   a true boolean (a string such as "false" or a 0 is refused by name), and a numeric setting that is null or not a number
-  is refused naming its key (`run_params._flag`, `_number`). The
+  is refused naming its key (`run_params._flag`, `_number`). A share file's goal and observation flags (`do_fisher`,
+  `marginalize`, `show_noise`) take the same rule (`share_config._boolean`). The
   settling, escape and boundary-flux keys left the payload at v63 (a request naming one is
   refused). `FORMER_EXTRA_MOLECULES` stays on the maintainer's request: old share files that
   list NH3 as an extra still load. No fixed number becomes a setting (the maintainer's decision). The two defaults
@@ -868,7 +870,8 @@ Real, small, and out of todo.md by decision; nothing here changes a shipped numb
 - `adjoint_diag.run_adjoint` on the default WASP-39 b state is refused by its own scope
   audit at every probe step; the module stays (maintainer decision). Tightening `yconv_cri`
   does not help there: 1e-2, 1e-3 and 1e-4 gave a bit-identical converged state, longdy
-  0.0997 in all three [M].
+  0.0997 in all three [M]. The dL/dT stage rebuilds its rates from the parsed network, never the packed arrays
+  (`tests/unit/test_adjoint_diag.py`); a state that passes the audit has not been run end to end.
 - `pandexo_worker._pandexo_commit` has no unit test; check it by hand at the next parity
   run.
 - A PICASO Guillot/file configuration for the custom planet restores the registry
