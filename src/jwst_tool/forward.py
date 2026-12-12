@@ -388,6 +388,17 @@ def _rate_advisory(cp: dict, T_check: np.ndarray, log: Log) -> dict:
     return rate_ex
 
 
+def _check_spectra_finite(depth: np.ndarray, depth_wo: np.ndarray) -> None:
+    """Refuse a non-finite baseline or leave-one-out spectrum before it is cached as a finished run."""
+    for name, arr in (("depth", depth), ("depth_wo", depth_wo)):
+        bad = arr.size - int(np.count_nonzero(np.isfinite(arr)))
+        if bad:
+            raise RuntimeError(
+                f"the radiative transfer returned a non-finite {name} ({bad} of {arr.size} values) "
+                "for a certified column: the run is not cached; report this."
+            )
+
+
 def _write_result(params: dict, cp: dict, A: Any, setup: RtSetup, col: _Column, res: _RunResult) -> Path:
     """Write the run's model_cache entry atomically; every gate has passed by now."""
     pic = cp["chem_provider"] == "picaso"
@@ -537,6 +548,7 @@ def run_model(params: dict, log: Log = print) -> Path:
         depth, depth_wo, evidence = emission_spectra(setup, col.column, col.y_sol, th0, wo_list, advance, log)
     else:
         depth, depth_wo = transmission_spectra(col.column, col.y_sol, th0, wo_list, advance, log)
+    _check_spectra_finite(depth, depth_wo)
     rows = None
     if cp["fisher_params"]:
         baseline = Baseline(

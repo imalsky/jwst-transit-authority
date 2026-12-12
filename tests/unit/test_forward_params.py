@@ -680,3 +680,13 @@ def test_every_offered_uv_spectrum_resolves_to_a_file():
     assert all(datacheck.uv_spectra_status().values())
     assert set(planets.SFLUX_CHOICES) >= planets.OWN_SFLUX
     assert all(planets.PLANETS[k]["sflux"] in planets.SFLUX_CHOICES for k in planets.PLANETS)
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf])
+@pytest.mark.parametrize("which", ["depth", "depth_wo"])
+def test_a_non_finite_baseline_spectrum_is_refused_before_it_is_cached(which, bad):
+    spectra = {"depth": np.ones(5), "depth_wo": np.ones((2, 5))}
+    forward._check_spectra_finite(**spectra)
+    spectra[which][..., 2] = bad
+    with pytest.raises(RuntimeError, match=f"non-finite {which}"):
+        forward._check_spectra_finite(**spectra)
