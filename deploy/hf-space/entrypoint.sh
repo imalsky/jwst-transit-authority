@@ -48,7 +48,12 @@ if [ -d /srv/hub-data/jwst-data ]; then
     mkdir -p "$STATE/retrieval-data"
     SYNC_MARK="$STATE/.retrieval-sync-incomplete"
     cp_flags=(-au)
-    if [ -e "$SYNC_MARK" ]; then cp_flags=(-a --remove-destination); fi
+    if [ -e "$SYNC_MARK" ]; then
+        # a killed copy leaves finished sub-directories at the mount's read-only modes,
+        # and cp cannot remove files from them
+        chmod -R u+wX "$STATE/retrieval-data"
+        cp_flags=(-a --remove-destination)
+    fi
     touch "$SYNC_MARK"
     for entry in /srv/hub-data/retrieval-data/*; do
         [ -e "$entry" ] || continue          # unmatched glob

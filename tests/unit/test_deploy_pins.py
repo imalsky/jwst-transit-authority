@@ -163,11 +163,13 @@ src=$(eval echo "\\${$(($# - 1))}")
 case "$last" in */) target="$last$(basename "$src")" ;; *) target="$last" ;; esac
 mkdir -p "$target"
 printf short > "$target/a"
+# a finished sub-directory of a read-only mount keeps the mount's mode
+if [ -n "$CP_SHIM_READONLY" ]; then chmod 444 "$target/a"; chmod 555 "$target"; fi
 exit 1
 """
 
 
-def _bash_with_killed_first_cp(tmp_path: Path, script: str) -> None:
+def _bash_with_killed_first_cp(tmp_path: Path, script: str, readonly: bool = False) -> None:
     """Run ``script`` twice under ``bash -eu``; the first run's cp is killed mid-entry."""
     import os
 
@@ -175,7 +177,12 @@ def _bash_with_killed_first_cp(tmp_path: Path, script: str) -> None:
     shim.mkdir()
     (shim / "cp").write_text(_KILLED_CP)
     (shim / "cp").chmod(0o755)
-    env = {**os.environ, "PATH": f"{shim}:{os.environ['PATH']}", "CP_SHIM_FLAG": str(tmp_path / "flag")}
+    env = {
+        **os.environ,
+        "PATH": f"{shim}:{os.environ['PATH']}",
+        "CP_SHIM_FLAG": str(tmp_path / "flag"),
+        "CP_SHIM_READONLY": "1" if readonly else "",
+    }
     first = subprocess.run(["bash", "-eu", "-c", script], env=env, capture_output=True, text=True, check=False)
     assert first.returncode != 0, "the killed copy should stop the script"
     again = subprocess.run(["bash", "-eu", "-c", script], env=env, capture_output=True, text=True, check=False)
@@ -207,6 +214,6 @@ def test_an_interrupted_boot_sync_recopies_instead_of_trusting_a_short_file(tmp_
     state = tmp_path / "state"
     state.mkdir()
     script = f'STATE="{state}"\n' + loop.replace("/srv/hub-data", str(tmp_path / "mount"))
-    _bash_with_killed_first_cp(tmp_path, script)
+    _bash_with_killed_first_cp(tmp_path, script, readonly=True)
     assert (state / "retrieval-data" / "big" / "a").read_text() == "the full file"
     assert not (state / ".retrieval-sync-incomplete").exists()
