@@ -755,6 +755,11 @@ Standing maintainer decisions; the measurements sit in the section named.
   published convention; a table must reach it unless its registry entry declares the flat extension, as WASP-39 b's
   does (v64; "Structure: T-P, Kzz, gravity anchor, model top").
 - The T_int default is 300 K where the registry has no published value (v64; same section).
+- The maintainer decided: a tabulated Kzz column (`kzz_mode='file'`) takes `KZZ_CONST_RANGE`, the constant-Kzz range,
+  on every row of the table and before `kzz_x`, refused naming the row, its pressure and the value
+  (`param_checks.check_kzz`), because an out-of-range column otherwise spends the solver budget before the certificate
+  refuses it. The shipped tables lie inside it (WASP-39 b 5.0e7 to 4.8e10, HD 189733 b 9.5e7 to 1.7e10 cm^2/s [M]),
+  so no shipped default, fixture or key moved.
 - lnR0 is a radius change at fixed planet mass in both modes, as in vulcan-forward
   0.29.0 ("Emission", "Superseded designs").
 - A bin's segment is the count-majority segment, no fractional row ("Measurement

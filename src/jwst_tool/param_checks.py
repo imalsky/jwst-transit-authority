@@ -375,4 +375,14 @@ def check_kzz(cp: dict, tp_mode: str, tp_table: dict | None, pic: bool) -> None:
                 "the selected table has none. Add the column (cm^2/s) or "
                 "pick a parametric kzz_mode."
             )
+        # every row, raw (before kzz_x), against the constant-Kzz range: the solver would spend its budget first
+        kzz = tp_table["Kzz"]
+        for row in (int(np.argmin(kzz)), int(np.argmax(kzz))):
+            _check_range(
+                f"Kzz column row {row} (P = {tp_table['P_dyn'][row] / 1.0e6:.4g} bar)",
+                float(kzz[row]),
+                KZZ_CONST_RANGE,
+                "cm^2/s",
+                "edit the table's Kzz column into this range, or pick a parametric kzz_mode",
+            )
     _zero_inactive_kzz(cp)

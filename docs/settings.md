@@ -98,7 +98,7 @@ inert when photolysis is off.
 |---|---|---|---|---|
 | `tp_mode` | Temperature-pressure profile. | | `guillot`, `file`, `picaso_climate` (PICASO only) | `picaso_climate` under PICASO. `guillot` in emission. Else `file` where the planet's shipped table is verified as default (`tp_tables.shipped_tp_table_is_default`), else `guillot`. |
 | `tp_file` | Table source in `file` mode. | | `shipped`, `upload` | `shipped` |
-| `tp_file_path` | Path of the uploaded table. `tp_file_sha1` can stand in for an archived upload. | | file with columns `Pressure` (dyn cm^-2), `Temp` (K), optional `Kzz` (cm^2 s^-1) | none |
+| `tp_file_path` | Path of the uploaded table. `tp_file_sha1` can stand in for an archived upload. | | file with columns `Pressure` (dyn cm^-2), `Temp` (K), optional `Kzz` (cm^2 s^-1; every row 1e6 to 1e12 when `kzz_mode` is `file`) | none |
 | `Tirr` | Guillot irradiation temperature. Guillot mode only. | K | 800 to 2500 | sqrt(2) T_eq, on a 20 K grid; T_eq is 2^0.25 higher in emission |
 | `Tint` | Interior temperature. Guillot and PICASO climate. | K | 40 to 700 | registry value, else 300 |
 | `tint_from_default` | Records that `Tint` was not stated. A saved payload carries it. | | bool | derived |

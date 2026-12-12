@@ -1,5 +1,7 @@
 """Canonical parameters: leave-one-out sets, T-P files, emission gating, the key set and the opacity gate."""
 
+import re
+
 import numpy as np
 import pytest
 from param_helpers import W39B_REFERENCE, _custom, _p, _pf, _table
@@ -190,6 +192,25 @@ def test_kzz_modes_validate_and_zero_inert_knobs(tmp_path):
     ):
         with pytest.raises(ValueError):
             forward.canonical_params(_p(**bad))
+
+
+def test_a_tabulated_kzz_column_takes_the_constant_kzz_range(tmp_path):
+    """A Kzz column outside KZZ_CONST_RANGE is refused before any solve, naming the value and its row; the range ends
+    are accepted.
+    """
+    lo, hi = model_defs.KZZ_CONST_RANGE
+    for value, ok in ((lo, True), (hi, True), (1.0e-5, False), (1.0e40, False)):
+        path = _table(tmp_path)
+        lines = path.read_text().splitlines()
+        lines[2 + 3] = lines[2 + 3].replace("1.0e9", f"{value:g}")  # row 3, after the two header lines
+        path.write_text("\n".join(lines) + "\n")
+        if ok:
+            forward.canonical_params(_pf(path, kzz_mode="file"))
+        else:
+            with pytest.raises(
+                ValueError, match=rf"Kzz column row 3 \(P = [0-9.e+-]+ bar\)={re.escape(f'{value:g}')} outside"
+            ):
+                forward.canonical_params(_pf(path, kzz_mode="file"))
 
 
 # --- removed boundary fluxes / escape / settling -----------------------------
