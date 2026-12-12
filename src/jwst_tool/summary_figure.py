@@ -486,9 +486,14 @@ def _auto_xlim(axp: Axes, pan: dict) -> None:
         axp.set_xlim(lo, hi)
 
 
+def _is_log_panel(pan: dict) -> bool:
+    """Return True when every curve of the panel is a multiplicative (ln-Gaussian) width, drawn on a log axis."""
+    return bool(pan["curves"]) and all(c.get("curve_family") == "ln_gaussian" for c in pan["curves"])
+
+
 def _posterior_x_axis(axp: Axes, pan: dict) -> None:
     """Physical values on a log axis for a multiplicative width, subdivided by span; otherwise a count that fits."""
-    if pan["curves"] and all(c.get("curve_family") == "ln_gaussian" for c in pan["curves"]):
+    if _is_log_panel(pan):
         axp.set_xscale("log")
         lo, hi = axp.get_xlim()
         dec = np.log10(hi / lo)
@@ -572,8 +577,7 @@ def _validate_xlims(panel_xlims: list | None) -> list:
 def _refuse_nonpositive_log_xlims(panels: list[dict], xlims: list) -> None:
     """Refuse a window with lo <= 0 on a panel that draws on a log axis (the all-ln_gaussian C/O panel)."""
     for i, (pan, v) in enumerate(zip(panels, xlims, strict=False)):
-        on_log_axis = pan["curves"] and all(c.get("curve_family") == "ln_gaussian" for c in pan["curves"])
-        if v is not None and on_log_axis and v[0] <= 0.0:
+        if v is not None and _is_log_panel(pan) and v[0] <= 0.0:
             raise ValueError(
                 f"compose_summary_figure: panel_xlims[{i}]={v} is on a log axis and needs lo > 0: give a positive lo."
             )

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 
@@ -69,9 +69,6 @@ from jwst_tool.param_checks import (
     check_tint,
 )
 from jwst_tool.tp_tables import declares_top_extension, read_tp_table, resolve_tp_file, shipped_tp_table_is_default
-
-if TYPE_CHECKING:
-    from typing import Any
 
 logger = logging.getLogger(__name__)
 
