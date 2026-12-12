@@ -27,8 +27,8 @@ names the code state it was measured on.
   pins; the floors stay.
 - Tests. Normal suite `python -m pytest tests -q -n 6`; `tests/conftest.py` defaults
   `JAX_PLATFORMS=cpu` and points an unset `JWST_TOOL_OUTPUT_DIR` at a throwaway
-  directory. `tests` at v66 (tool f54ef7f) on daw, 6 workers: 624 passed, 13 skipped in 51 s [M] (one skip is the
-  data-root check, with `VULCAN_FORWARD_DATA` unset). CI
+  directory. `tests` at v66 (tool f54ef7f) on daw, 6 workers: 624 passed, 13 skipped in 51 s [M] (two skips are
+  data-root checks, with `VULCAN_FORWARD_DATA` unset). CI
   runs the unit suite on Python 3.10-3.12 plus a GUI-smoke job; `full-stack-smoke.yml`
   runs by hand. Slow tier (`JWST_TOOL_RUN_SLOW=1`), one thread per worker:
   `pytest tests -q -n 14 --dist worksteal` (CLAUDE.md). At v66 (tool b12dc96) on the pinned engines, 14 workers on 15 CPUs: 608
