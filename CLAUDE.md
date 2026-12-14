@@ -44,8 +44,9 @@ skill; policy: the project-root `CLAUDE.md`.
 - PICASO runs `picaso_worker.py` in its own environment at `JWST_TOOL_PICASO_PYTHON`, built from
   `deploy/picaso-conda-lock.txt` + `deploy/requirements-picaso-lock.txt`; its reference data is
   `data/picaso_refdata-4.1` (`JWST_TOOL_PICASO_REFDATA`).
-- Module layout: `docs/architecture.md`; the forward model in `docs/forward_model.md` "The stages", the GUI in
-  `docs/gui_and_sharing.md` "`app`". Entry points: `docs/api.md`; every user setting: `docs/settings.md`.
+- Module layout: `docs/architecture.md`; the method with its sources: `docs/method.md`; the forward model in
+  `docs/forward_model.md` "The stages", the GUI in `docs/gui_and_sharing.md` "`app`". Entry points: `docs/api.md`;
+  every user setting: `docs/settings.md`.
   `python -m jwst_tool.forward params.json` is the GUI's worker. A GUI module outlives one script run and is shared
   between sessions, so run state goes in arguments or the session, never in a module global.
 - Commands: `jwst-tool` launches the GUI after preflight checks; `jwst-tool fetch [--picaso]` downloads missing data,
