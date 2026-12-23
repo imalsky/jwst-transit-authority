@@ -577,3 +577,30 @@ def test_a_model_without_its_science_mode_is_refused_rather_than_read_as_transmi
             n_transits=1,
             floor_spec=None,
         )
+
+
+def test_limited_score_is_the_gaussian_marginal_with_prior_covariance():
+    """The limited score equals the marginal likelihood's s^T C^-1 s with both priors in C, and tends to the free
+    projected score as they widen: a prior dropped, doubled or in the wrong unit fails here.
+    """
+    n = 40
+    x = np.linspace(-1.0, 1.0, n)
+    r = dict(
+        depth=0.02 + 2.0e-4 * np.exp(-((x / 0.4) ** 2)),
+        depth_wo=np.full(n, 0.02),
+        sigma=np.full(n, 1.0e-4),
+        seg=(x > 0.1).astype(int),
+        jac_names=["lnZ", "lnR0"],
+        jac_bins=np.stack([x, 0.04 + 1.0e-3 * x]),
+    )
+    s = r["depth"] - r["depth_wo"]
+    cov = np.diag(r["sigma"] ** 2) + 0.03**2 * np.outer(r["jac_bins"][1], r["jac_bins"][1])
+    for k in (0, 1):
+        cov += (1.0e-3) ** 2 * np.outer(r["seg"] == k, r["seg"] == k)
+    assert detect.limited_score(r, 3.0, 1000.0) == pytest.approx(np.sqrt(s @ np.linalg.solve(cov, s)), rel=1e-9)
+
+    free = detect.detection_score(r, projected=True)
+    assert detect.limited_score(r, 1.0e4, 1.0e7) == pytest.approx(free, rel=1e-3)
+    assert detect.limited_score(r, 3.0, 1000.0) > free
+    with pytest.raises(ValueError, match="offset_prior_ppm=0.0"):
+        detect.limited_score(r, 3.0, 0.0)

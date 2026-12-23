@@ -91,7 +91,7 @@ section `stellar`.
 Pandeia (Pontoppidan et al. 2016) runs in its own process. Per instrument mode it returns the extracted stellar count
 rate and its one-integration noise per native pixel, the native resolving power and the saturation counts. The star
 is a PHOENIX spectrum normalized to its 2MASS Ks magnitude. The group count is the largest one whose measured
-saturation fraction stays under `sat_limit`. Band edges come from published sources; for NIRSpec, Birkmann et al.
+saturation fraction stays under `sat_limit`, or the count the user sets for the mode. Band edges come from published sources; for NIRSpec, Birkmann et al.
 (2022).
 
 The transit is a box. The depth variance of pixel $i$ is (`noise.pixel_depth_variance`)
@@ -138,6 +138,13 @@ Jacobian rows exist, `sigma_detect_proj` also profiles out the T-P, `lnR0` and c
 more transits the random variance falls as $1/N$ and the floor does not, so the score reaches a ceiling
 (`detect.transits_to_target`). No published source is recorded for this score. Detail:
 [forecast_statistics.md](forecast_statistics.md), section `detect`.
+
+A second score, `sigma_detect_limited`, keeps the radius and the offsets near their expected values (`detect.limited_score`).
+With Gaussian prior widths $p_k$ on those rows,
+
+$$A \rightarrow A + \mathrm{diag}(1/p_k^2)$$
+
+and the free score is its limit for wide priors. The widths are settings: `radius_prior_pct` and `offset_prior_ppm`.
 
 ## Fisher forecast
 

@@ -218,9 +218,14 @@ def _one_mode(
     star_spectrum: dict | None = None,
 ) -> dict:
     calc = _make_calc(build_default_calc, m, star, star_spectrum)
-    ng_best, rpt, probe, saturated, search_complete = _search_ramp(
-        perform_calculation, calc, int(m["ngroup_min"]), int(m["ngroup_max"]), sat_limit
-    )
+    if "ngroup" in m:  # set by the user: run as told, and only the pixels it fully saturates are lost
+        ng_best = int(m["ngroup"])
+        rpt = probe = _run(perform_calculation, calc, ng_best)
+        saturated, search_complete = False, True
+    else:
+        ng_best, rpt, probe, saturated, search_complete = _search_ramp(
+            perform_calculation, calc, int(m["ngroup_min"]), int(m["ngroup_max"]), sat_limit
+        )
     sat_ng = probe["scalar"].get("sat_ngroups")
 
     wl, _sn = rpt["1d"]["sn"]
@@ -237,7 +242,7 @@ def _one_mode(
         return {
             "unusable": True,
             "reason": (
-                f"no unsaturated pixels at the shortest ramp "
+                f"no unsaturated pixels at the {'chosen' if 'ngroup' in m else 'shortest'} ramp "
                 f"(ngroup={ng_best}, peak saturation fraction "
                 f"{float(rpt['scalar']['fraction_saturation']):.1f}) -- "
                 "target too bright for this mode"

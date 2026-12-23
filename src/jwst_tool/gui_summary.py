@@ -46,7 +46,8 @@ def _legend_scores(view: RunView, fig_box: Slot) -> dict:
         for r in view.results:
             score, _ = detect.detection_metric(r)
             if not r["saturated"] and np.isfinite(score):
-                leg_num[r["mode_key"]] = f"S/N {score:.1f}σ"
+                limited = detect.limited_metric(r)
+                leg_num[r["mode_key"]] = f"S/N {score:.1f}σ" + (f" ({limited:.1f}σ limited)" if limited else "")
     elif view.have_fisher:
         rk_key = K("sum_rank_param_" + "_".join(view.fisher_names))
         if st.session_state.get(rk_key) not in view.fisher_names:

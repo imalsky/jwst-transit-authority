@@ -149,6 +149,12 @@ def detection_metric(r: dict) -> tuple[float, bool]:
     return float(r["sigma_detect"]), False
 
 
+def limited_metric(r: dict) -> float | None:
+    """Return the score with the radius and the offsets held near their expected values; None without a signal."""
+    limited = float(r.get("sigma_detect_limited", float("nan")))
+    return limited if np.isfinite(limited) else None
+
+
 def has_floor(result: dict) -> bool:
     """Return whether this mode result carries a systematic noise floor anywhere."""
     return bool(np.any(np.asarray(result["floor"]) > 0.0))
@@ -194,6 +200,59 @@ def detection_score(result: dict, sigma: np.ndarray | None = None, *, projected:
     signal = np.asarray(result["depth"]) - np.asarray(result["depth_wo"])
     use_sigma = np.asarray(result["sigma"] if sigma is None else sigma)
     return detection_significance(signal, use_sigma, nuisance=_detection_nuisance(result, projected=projected))
+
+
+def limited_score(result: dict, radius_prior_pct: float, offset_prior_ppm: float) -> float:
+    """Return the matched-template score with Gaussian priors on the radius and on each segment's depth offset.
+
+    The other nuisance rows (T-P, cloud) stay free, as in the projected score. A prior enters as one extra datum per
+    row, zero signal with the prior's width, so the free score is the limit of wide priors.
+
+    Parameters
+    ----------
+    result : dict
+        An ``evaluate_mode`` result: ``depth``, ``depth_wo``, ``sigma``, ``seg`` and, if built, the Jacobian rows.
+    radius_prior_pct : float
+        1-sigma width of the planet radius, percent.
+    offset_prior_ppm : float
+        1-sigma width of the depth offset of each detector segment, ppm.
+
+    Returns
+    -------
+    float
+        The score, sigma; NaN without a removed-molecule spectrum.
+
+    Raises
+    ------
+    ValueError
+        A prior width is not finite and positive.
+    """
+    for name, width in (("radius_prior_pct", radius_prior_pct), ("offset_prior_ppm", offset_prior_ppm)):
+        if not (np.isfinite(width) and width > 0.0):
+            raise ValueError(f"{name}={width!r} must be finite and > 0: it is the 1-sigma width of a prior")
+    if result.get("depth_wo") is None:
+        return float("nan")
+    seg = np.asarray(result["seg"], int)
+    held = [((seg == s).astype(float), float(offset_prior_ppm) * 1e-6) for s in np.unique(seg)]
+    free = []
+    for name, row in zip(result["jac_names"], result["jac_bins"] if result["jac_names"] else [], strict=True):
+        if name == "lnR0":
+            held.append((np.asarray(row, float), float(radius_prior_pct) / 100.0))
+        elif name in _NUISANCE_JAC:
+            free.append(np.asarray(row, float))
+    pad = np.zeros(len(held))
+    rows = [np.concatenate([row, pad]) for row in free]
+    for i, (row, width) in enumerate(held):
+        datum = pad.copy()
+        datum[i] = 1.0 / width
+        rows.append(np.concatenate([row, datum]))
+    signal = np.asarray(result["depth"], float) - np.asarray(result["depth_wo"], float)
+    return detection_significance(
+        np.concatenate([signal, pad]),
+        np.concatenate([np.asarray(result["sigma"], float), np.ones(len(held))]),
+        nuisance=rows,
+        marginalize_offset=False,
+    )
 
 
 def transits_to_target(result: dict, target_sig: float, *, projected: bool = False) -> dict:
@@ -460,6 +519,31 @@ def _mode_warnings(mode_key: str, mode_result: dict, t_in_s: float, t_out_s: flo
     return warnings
 
 
+def _model_grid(mode_key: str, model: dict, R_bin: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return the model's wavelengths (um) and depth ascending, and that order; refuse a grid coarser than R_bin."""
+    wl_model = binning._validate_wl(model["wl_um"], f"{mode_key}: wl_model")
+    depth_raw = np.asarray(model["depth"], dtype=float)
+    if wl_model.size < 3 or depth_raw.shape != wl_model.shape:
+        raise ValueError("model wavelength and depth must be aligned 1-D arrays with >=3 points")
+    if not np.all(np.isfinite(depth_raw)):
+        raise ValueError("model depth must be finite")
+    order = np.argsort(wl_model)
+    wl_model = wl_model[order]
+    # The model's own resolving power, measured from its grid (correlated-k
+    # is fixed at the published k-tables' R = 1000 band grid).
+    r_model = 1.0 / float(np.median(np.diff(np.log(wl_model))))
+    if float(R_bin) > r_model:
+        raise ValueError(
+            f"{mode_key}: analysis resolving power R_bin={float(R_bin):g} is "
+            f"finer than the model spectrum's own resolving power "
+            f"(R = {r_model:.0f}). Bins narrower than the model grid would "
+            "report interpolated structure the model does not contain. Lower "
+            "R_bin to at most the model resolving power: the grid is the "
+            "published k-tables' R = 1000 band grid and cannot be raised."
+        )
+    return wl_model, depth_raw[order], order
+
+
 def evaluate_mode(
     mode_key: str,
     mode_result: dict,
@@ -471,6 +555,8 @@ def evaluate_mode(
     n_transits: int,
     floor_spec: float | np.ndarray | None,
     noise_inflation: float = model_defs.NOISE_INFLATION_DEFAULT,
+    radius_prior_pct: float = model_defs.RADIUS_PRIOR_PCT_DEFAULT,
+    offset_prior_ppm: float = model_defs.OFFSET_PRIOR_PPM_DEFAULT,
 ) -> dict:
     """Bin one instrument mode's model and noise and score it: the conditional template S/N.
 
@@ -500,12 +586,17 @@ def evaluate_mode(
         The minimum noise floor (noise.resolve_floor).
     noise_inflation : float
         Factor on the random sigma.
+    radius_prior_pct : float
+        1-sigma width of the planet radius in ``sigma_detect_limited``, percent.
+    offset_prior_ppm : float
+        1-sigma width of each segment's depth offset in ``sigma_detect_limited``, ppm.
 
     Returns
     -------
     dict
         Per kept bin ``wl``, ``wl_eff`` (um), ``depth``, ``depth_wo``, ``sigma``, ``floor`` (fractional), ``seg``
-        and ``jac_bins`` [n_par, n_keep]; ``sigma_detect``, ``sigma_detect_proj``, saturation record, ``warnings``.
+        and ``jac_bins`` [n_par, n_keep]; ``sigma_detect``, ``sigma_detect_proj``, ``sigma_detect_limited``, the
+        two prior widths, saturation record, ``warnings``.
 
     Raises
     ------
@@ -513,27 +604,7 @@ def evaluate_mode(
         An invalid grid, ``R_bin`` above the model's resolving power, or no band overlap.
     """
     m = ins.MODES[mode_key]
-    wl_model = binning._validate_wl(model["wl_um"], f"{mode_key}: wl_model")
-    depth_raw = np.asarray(model["depth"], dtype=float)
-    if wl_model.size < 3 or depth_raw.shape != wl_model.shape:
-        raise ValueError("model wavelength and depth must be aligned 1-D arrays with >=3 points")
-    if not np.all(np.isfinite(depth_raw)):
-        raise ValueError("model depth must be finite")
-    order = np.argsort(wl_model)
-    wl_model = wl_model[order]
-    depth = depth_raw[order]
-    # The model's own resolving power, measured from its grid (correlated-k
-    # is fixed at the published k-tables' R = 1000 band grid).
-    r_model = 1.0 / float(np.median(np.diff(np.log(wl_model))))
-    if float(R_bin) > r_model:
-        raise ValueError(
-            f"{mode_key}: analysis resolving power R_bin={float(R_bin):g} is "
-            f"finer than the model spectrum's own resolving power "
-            f"(R = {r_model:.0f}). Bins narrower than the model grid would "
-            "report interpolated structure the model does not contain. Lower "
-            "R_bin to at most the model resolving power: the grid is the "
-            "published k-tables' R = 1000 band grid and cannot be raised."
-        )
+    wl_model, depth, order = _model_grid(mode_key, model, R_bin)
     mols = [str(x) for x in model["mols"]]
     depth_wo = _removed_spectrum(model, mols, target_mol, order)
 
@@ -589,6 +660,7 @@ def evaluate_mode(
         d_wo_b, sigma_detect, sigma_detect_proj = None, float("nan"), float("nan")
     warnings = _mode_warnings(mode_key, mode_result, t_in_s, t_out_s)
 
+    scored = dict(depth=d_full_b, depth_wo=d_wo_b, sigma=nz["sigma"], seg=seg, jac_bins=jac_bins, jac_names=jac_names)
     return dict(
         jac_bins=jac_bins,
         jac_names=jac_names,
@@ -606,6 +678,9 @@ def evaluate_mode(
         n_transits_eval=int(nz["n_transits"]),
         sigma_detect=sigma_detect,
         sigma_detect_proj=sigma_detect_proj,
+        sigma_detect_limited=limited_score(scored, radius_prior_pct, offset_prior_ppm),
+        radius_prior_pct=float(radius_prior_pct),
+        offset_prior_ppm=float(offset_prior_ppm),
         ramp_search_complete=bool(mode_result["ramp_search_complete"]),
         saturated=bool(mode_result["saturated"]),
     )

@@ -198,6 +198,7 @@ def _run_one_mode(
     ngroup_max=10,
     call_log=None,
     nint_log=None,
+    ngroup=None,
 ):
     """Drive `_one_mode` with stub pandeia callables (no engine involved).
 
@@ -218,6 +219,8 @@ def _run_one_mode(
         "ngroup_min": ngroup_min,
         "ngroup_max": ngroup_max,
     }
+    if ngroup is not None:
+        mode["ngroup"] = ngroup
     star = {"teff": 5400.0, "log_g": 4.45, "metallicity": 0.0, "ks_mag": 10.0}
 
     def build_default_calc(_tel, _inst, _mode):
@@ -382,3 +385,14 @@ def test_budget_exhaustion_is_reported_not_hidden():
     assert out["saturated"] is False
     assert out["ramp_search_complete"] is False
     assert out["ngroup"] >= 10  # it climbed, measured-safe
+
+
+def test_a_user_set_group_count_runs_as_told():
+    """A set ramp is measured once at that count, above the saturation limit too, and the mode stays usable."""
+    log = []
+    out = _run_one_mode(
+        **_CLEAN, sat_by_ngroup=lambda ng: 0.5 * ng, ngroup_min=1, ngroup_max=30, call_log=log, ngroup=5
+    )
+    assert log == [5]
+    assert (out["ngroup"], out["saturated"], out["ramp_search_complete"]) == (5, False, True)
+    assert out["sat_frac"] == pytest.approx(2.5)

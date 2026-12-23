@@ -36,7 +36,8 @@ lock, and a structural check that no unlocked layout or export call survives in 
 One-figure proposal summary, taking plain dicts and arrays so it renders without Streamlit, an engine or a noise backend.
 
 - Left, golden-ratio wide: the model spectrum with each mode's simulated points, optionally one seeded mock noise
-  realization. Each legend entry carries the mode's expected performance: conditional template S/N for a detection goal,
+  realization. Each legend entry carries the mode's expected performance: conditional template S/N for a detection goal
+  (free, with the limited score in brackets),
   an expected ± for a constraint goal.
 - Right, up to three square panels: one 1D marginalized Fisher-Gaussian curve per parameter, a linearized Cramér-Rao
   forecast and never a sampled posterior. An unconstrained direction renders as an empty panel, never a finite curve or

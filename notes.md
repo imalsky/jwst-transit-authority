@@ -375,6 +375,11 @@ names the code state it was measured on.
   the largest measured-safe count and proves maximality; NIRCam capped at 100 groups,
   SOSS at 30. A predicted search under-selects (1 group at a 7.08x sigma ratio). MIRI
   `t_cycle_s` includes the FASTR1 reset. Saturation advice is REPORTED, never applied.
+- User-set groups (`ngroups`): the mode runs once at that count and only its fully saturated pixels are lost. WASP-39 b
+  SO2 on PRISM, one transit, R = 100: 3.0 sigma at the automatic 1 group (peak at 0.65 of the saturation level), 2.7 at
+  2, 3.8 at 3, 4.7 at 5 (no pixel fully saturated, 93 partly), 5.2 at 8, 5.6 at 20 [M]. The published
+  observation used 5. Pandeia keeps the unsaturated groups of a partly saturated pixel, so the numbers above 5 are
+  optimistic where a reduction drops such pixels [I].
 - Registry: band edges cite a source (`_BAND_SOURCES`; NIRSpec from Birkmann et al.
   2022); native R from the 2026.7 dispersion files (PRISM ~110, G395H 2700, SOSS 970,
   LRS 150 by decision); gaps G235H 2.20-2.27, G395H 3.72-3.82 um. The NIRCam data excess
@@ -761,6 +766,12 @@ Standing maintainer decisions; the measurements sit in the section named.
 - `p_ref_bar` 1 mbar is not tuned to the data; `rt_ptop_bar` 1e-7 bar keeps the
   published convention; a table must reach it unless its registry entry declares the flat extension, as WASP-39 b's
   does (v64; "Structure: T-P, Kzz, gravity anchor, model top").
+- The maintainer decided: show a second score with realistic limits on the radius and the offsets beside the free one,
+  and let the user set each mode's groups per integration. The free score stays the one that ranks modes and counts
+  transits. WASP-39 b SO2, one transit, free against limited (3 % radius, 1000 ppm offsets): MIRI LRS 3.5 and 6.2, G395H
+  4.8 and 4.8, PRISM 3.0 and 3.0 [M]. MIRI LRS has one segment and SO2 fills much of its band, so a free offset absorbs the
+  signal. 3 % is WASP-39 b's published radius uncertainty (1.279 +/- 0.040 R_Jup, Mancini et al. 2018); 1000 ppm has no
+  published basis. An unset group count leaves the noise cache keys as they were, so `noise.WORKER_VERSION` did not move.
 - The T_int default is 300 K where the registry has no published value (v64; same section).
 - The maintainer decided: the Guillot T_irr default reads the request's own star and orbit, so an edited `orbit_au`,
   `rstar_rsun` or `star_teff` on a registry planet moves it in `canonical_params` and in the sidebar, because a

@@ -70,6 +70,8 @@ WIDGET_RANGES: dict[str, tuple[Any, ...]] = {
     "ntr": (1, 10, 1),
     "sat": (0.5, 0.95, model_defs.SAT_LIMIT_DEFAULT),
     "rbin": (25, 500, 100),
+    "rprior": (0.1, 20.0, model_defs.RADIUS_PRIOR_PCT_DEFAULT),
+    "oprior": (10.0, 10000.0, model_defs.OFFSET_PRIOR_PPM_DEFAULT),
     "seed": (0, 9999, 0),
     "noisescale": (0.5, 3.0, 1.0),
     # per-mode and per-parameter families; the target-uncertainty range
@@ -94,6 +96,7 @@ def _check_widget_ranges(state: dict, key: KeyFn, pk: KeyFn) -> None:
     for m in ins.MODES:
         checks[key(f"floor_{m}")] = (f"floor for {m}", WIDGET_RANGES["floor"])
         checks[key(f"infl_{m}")] = (f"noise multiplier for {m}", WIDGET_RANGES["infl"])
+        checks[key(f"ngroup_{m}")] = (f"groups for {m}", (ins.MODES[m]["ngroup_min"], ins.MODES[m]["ngroup_max"]))
     for p, unit in fisher.PARAM_UNITS.items():
         checks[key(f"tgt_{p}")] = (f"target uncertainty for {p}", WIDGET_RANGES["tgt_K" if unit == "K" else "tgt"])
     bad = []
@@ -333,6 +336,17 @@ def _restore_combos(obs: dict) -> list[dict]:
     return combos
 
 
+def _restore_per_mode(state: dict, obs: dict, key: KeyFn) -> None:
+    for source, widget, label, check in (
+        ("noise_infl", "infl", "noise multiplier", _numeric),
+        ("ngroups", "ngroup", "group count", lambda name, v: _whole(v, name)),
+    ):
+        values = obs.get(source) or {}
+        _offered(f"{label} mode key", list(values), ins.MODES)
+        for mode, value in values.items():
+            state[key(f"{widget}_{mode}")] = check(f"{label} for {mode}", value)
+
+
 def _restore_observation(state: dict, obs: dict, cfg: dict, key: KeyFn, pk: KeyFn) -> None:
     if not obs:
         return
@@ -353,6 +367,8 @@ def _restore_observation(state: dict, obs: dict, cfg: dict, key: KeyFn, pk: KeyF
     for source, widget, cast in (  # type: ignore[assignment]  # float then int: each is a converter
         ("n_transits", "ntr", lambda v: _whole(v, "n_transits")),
         ("sat_limit", "sat", float),
+        ("radius_prior_pct", "rprior", float),
+        ("offset_prior_ppm", "oprior", float),
         ("r_bin", "rbin", lambda v: _whole(v, "r_bin")),
         ("seed", "seed", lambda v: _whole(v, "seed")),
         ("show_noise", "shownoise", lambda v: _boolean(v, "show_noise")),
@@ -372,10 +388,7 @@ def _restore_observation(state: dict, obs: dict, cfg: dict, key: KeyFn, pk: KeyF
         table = cfg.get("floor_table")
         if table:
             state["restored_floor_table"] = [[float(a), float(b)] for a, b in table]
-    infl = obs.get("noise_infl") or {}
-    _offered("noise multiplier mode key", list(infl), ins.MODES)
-    for mode, value in infl.items():
-        state[key(f"infl_{mode}")] = _numeric(f"noise multiplier for {mode}", value)
+    _restore_per_mode(state, obs, key)
     if obs.get("noise_scale") is not None:
         state[key("noisescale")] = _numeric("noise_scale", obs["noise_scale"])
     combos = _restore_combos(obs)

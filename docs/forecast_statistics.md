@@ -34,6 +34,13 @@ directions the run actually built (`detect._NUISANCE_JAC`; still conditional) an
 is the number to prefer for narrow margins -- any caption describing it must
 name the rows that were present, which metric_label does.
 
+The free offsets and radius cost a broad feature on a one-segment mode most of its score: a smooth SO2 band under
+MIRI LRS looks much like an offset. ``sigma_detect_limited`` (`detect.limited_score`) is the same score with Gaussian
+priors on lnR0 (`radius_prior_pct`, percent of the radius) and on each segment's offset (`offset_prior_ppm`). Each prior
+is one extra zero datum of that width. T-P and cloud rows stay free. The radius width defaults to WASP-39 b's published
+radius uncertainty (Mancini et al. 2018); the offset width is a round number with no published basis. The results page
+shows both scores. The verdict, the ranking and the transits to a target use the free one.
+
 Multi-transit extrapolation: the random variance scales as 1/N; the minimum
 floor is a hard lower bound at every N, so with a floor in every bin the
 score reaches a ceiling (``sig_inf`` in transits_to_target) instead of

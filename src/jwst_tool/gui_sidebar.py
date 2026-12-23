@@ -603,6 +603,28 @@ def _observation_step(target: Target) -> Observation:
             "Saturation limit (fraction of Pandeia's saturation level)", *_W["sat"], 0.05, key=K("sat")
         )
         r_bin = st.number_input("Analysis resolving power, R", *_W["rbin"], 25, key=K("rbin"))
+        ngroups = {
+            k: st.number_input(
+                f"{ins.MODES[k]['label']} groups per integration",
+                ins.MODES[k]["ngroup_min"],
+                ins.MODES[k]["ngroup_max"],
+                value=None,
+                step=1,
+                key=K(f"ngroup_{k}"),
+                placeholder="automatic",
+                help="Empty: the longest ramp below the saturation limit. A set value drops the pixels it saturates.",
+            )
+            for k in mode_keys
+        }
+    with st.expander("Limited S/N: radius & offsets"):
+        radius_prior_pct = st.number_input(
+            "Planet radius uncertainty (%)",
+            *_W["rprior"],
+            0.5,
+            key=K("rprior"),
+            help="The free S/N fits the radius and the depth offsets. The limited S/N holds them to these widths.",
+        )
+        offset_prior_ppm = st.number_input("Depth offset uncertainty (ppm)", *_W["oprior"], 100.0, key=K("oprior"))
     return Observation(
         mode_keys=mode_keys,
         n_transits=n_transits,
@@ -612,6 +634,9 @@ def _observation_step(target: Target) -> Observation:
         t_base=t_base,
         sat_limit=sat_limit,
         r_bin=r_bin,
+        ngroups={k: int(n) for k, n in ngroups.items() if n is not None},
+        radius_prior_pct=radius_prior_pct,
+        offset_prior_ppm=offset_prior_ppm,
         noise=_noise_section(mode_keys, noise_scale),
     )
 

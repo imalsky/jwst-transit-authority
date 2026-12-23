@@ -389,6 +389,9 @@ def _run_records(t: Target, g: Goal, o: Observation) -> tuple[dict, dict, dict]:
         modes=list(o.mode_keys),
         n_transits=int(o.n_transits),
         r_bin=int(o.r_bin),
+        ngroups=dict(o.ngroups),
+        radius_prior_pct=float(o.radius_prior_pct),
+        offset_prior_ppm=float(o.offset_prior_ppm),
         floor_mode=o.noise.floor_mode,
         # a 2-D table is recorded by CONTENT: the staleness guard reads this
         # block, and a fixed label would make two different uploaded tables
@@ -605,10 +608,14 @@ def _run_etc(slot: _HeavySlot, req: RunRequest, a: Atmosphere, o: Observation) -
     """Return the selected modes' ETC results, computing the missing ones; None when declined or failed."""
     # ETC: ONLY the selected modes, cached per mode -- a later selection
     # change computes exactly the newly added modes.
-    etc_missing = noise_mod.missing_modes(req.star, list(o.mode_keys), sat_limit=o.sat_limit)
+    etc_missing = noise_mod.missing_modes(req.star, list(o.mode_keys), sat_limit=o.sat_limit, ngroups=o.ngroups)
     # launch=False: an entry that vanished between the two cache reads must
     # not start Pandeia without a slot; it falls into the slot path below
-    etc = None if etc_missing else noise_mod.run_modes(req.star, list(o.mode_keys), sat_limit=o.sat_limit, launch=False)
+    etc = (
+        None
+        if etc_missing
+        else noise_mod.run_modes(req.star, list(o.mode_keys), launch=False, sat_limit=o.sat_limit, ngroups=o.ngroups)
+    )
     if etc is None:
         etc_missing = etc_missing or list(o.mode_keys)
         if not _take_slot(slot, req, a, o):
@@ -634,7 +641,9 @@ def _run_etc(slot: _HeavySlot, req: RunRequest, a: Atmosphere, o: Observation) -
                     bar.tick()
 
             try:
-                etc = noise_mod.run_modes(req.star, list(o.mode_keys), sat_limit=o.sat_limit, progress=_cb)
+                etc = noise_mod.run_modes(
+                    req.star, list(o.mode_keys), progress=_cb, sat_limit=o.sat_limit, ngroups=o.ngroups
+                )
             except RuntimeError as _e:
                 status.update(label="Pandeia ETC failed", state="error")
                 # same handling as the forward model above: the first line is
@@ -673,6 +682,8 @@ def _evaluate_modes(model: dict, etc: dict, req: RunRequest, t: Target, o: Obser
                         o.n_transits,
                         o.noise.floors[k],
                         noise_inflation=o.noise.infl[k],
+                        radius_prior_pct=o.radius_prior_pct,
+                        offset_prior_ppm=o.offset_prior_ppm,
                     )
                 )
             except detect.ModeUnusable as e:

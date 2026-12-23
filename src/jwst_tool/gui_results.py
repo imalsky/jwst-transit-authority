@@ -252,6 +252,14 @@ def render_mode_notes(view: RunView, excluded: list) -> dict:
     return mode_notes
 
 
+def _limited_text(r: dict) -> str:
+    """Return the second score with the two widths it holds, or "" when the mode has none."""
+    limited = detect.limited_metric(r)
+    if limited is None:
+        return ""
+    return f"; {limited:.1f}σ with radius ±{r['radius_prior_pct']:g}% and offsets ±{r['offset_prior_ppm']:g} ppm"
+
+
 def _detect_verdict(view: RunView, verdict_slot: Slot) -> None:
     ntr = view.meta["n_transits"]
     # every selected mode saturates: never rank saturated results
@@ -265,7 +273,7 @@ def _detect_verdict(view: RunView, verdict_slot: Slot) -> None:
         # are different statistics and must never share one bare label.
         verdict = (
             f"**{best['label']}**: template S/N {bsig:.1f}σ "
-            f"({detect.metric_label(best)}) in {ntr} "
+            f"({detect.metric_label(best)}{_limited_text(best)}) in {ntr} "
             f"{view.event}{'s' if ntr > 1 else ''} (target {view.tsig:g}σ)."
         )
         if bsig >= view.tsig:

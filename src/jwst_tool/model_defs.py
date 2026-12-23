@@ -120,6 +120,12 @@ SAT_LIMIT_DEFAULT = 0.80
 # Dimensionless factor on a mode's random sigma, not on its floor: 1 leaves Pandeia's noise as computed.
 NOISE_INFLATION_DEFAULT = 1.0
 
+# Widths (1 sigma) of the second detection score, which holds the planet radius and each segment's depth offset near
+# their expected values; the first score leaves both free. Radius: percent, 3 is WASP-39 b's published 1.279 +/- 0.040
+# R_Jup (Mancini et al. 2018). Offset: ppm, a wide choice with no published basis.
+RADIUS_PRIOR_PCT_DEFAULT = 3.0
+OFFSET_PRIOR_PPM_DEFAULT = 1000.0
+
 # Gravity anchor: the catalogue (Rp, g) pair is moved to the chemistry's anchor level, a fixed point with the profile
 # that reads g (Guillot's tau = kappa P / g, or PICASO's climate). Passes run until one moves g by at most ANCHOR_TOL
 # (relative); the Guillot anchors run at least ANCHOR_MIN_PASSES (cheap, and the passes every default has run), and an

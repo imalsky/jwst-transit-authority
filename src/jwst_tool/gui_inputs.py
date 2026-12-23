@@ -143,6 +143,9 @@ class Observation:
     t_base: float
     sat_limit: float
     r_bin: int
+    ngroups: dict
+    radius_prior_pct: float
+    offset_prior_ppm: float
     noise: NoiseModel
 
 

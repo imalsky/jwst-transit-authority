@@ -523,8 +523,10 @@ def test_noise_model_config_evolution_round_trips():
         base.update(over)
         return base
 
-    share = share_config.build_share(_canon(), goal=goal, observation=_obs(noise_scale=2.0))
+    limits = dict(radius_prior_pct=2.0, offset_prior_ppm=300.0, ngroups={"nirspec_g395h": 5})
+    share = share_config.build_share(_canon(), goal=goal, observation=_obs(noise_scale=2.0, **limits))
     state = share_config.widget_state(share, _key)
+    assert (state[_key("rprior")], state[_key("oprior")], state[_key("ngroup_nirspec_g395h")]) == (2.0, 300.0, 5)
     assert state[_key("infl_nirspec_g395h")] == 1.5, state
     assert state[_key("noisescale")] == 2.0, state
 
@@ -582,6 +584,9 @@ def test_out_of_range_values_refuse_loudly():
         (dict(star_teff=50000.0), "teff"),
         (dict(sat_limit=0.99), "sat"),
         (dict(noise_infl={"nirspec_g395h": 5.0}), "multiplier"),
+        (dict(radius_prior_pct=50.0), "rprior"),
+        (dict(offset_prior_ppm=1.0), "oprior"),
+        (dict(ngroups={"nirspec_g395h": 0}), "groups for nirspec_g395h"),
     ]
     for over, needle in cases:
         with pytest.raises(ValueError, match=needle):

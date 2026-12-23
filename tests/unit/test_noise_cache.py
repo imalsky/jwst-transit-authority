@@ -66,6 +66,9 @@ def test_cache_key_isolates_star_saturation_and_mode(stub):
     assert noise.missing_modes(star2, ["nirspec_prism"]) == ["nirspec_prism"]
     assert noise.missing_modes(STAR, ["nirspec_prism"], sat_limit=0.7) == ["nirspec_prism"]
     assert noise.missing_modes(STAR, ["nirspec_g395h"]) == ["nirspec_g395h"]
+    # a set group count is its own entry, and setting another mode's leaves this one's key alone
+    assert noise.missing_modes(STAR, ["nirspec_prism"], ngroups={"nirspec_prism": 5}) == ["nirspec_prism"]
+    assert noise.missing_modes(STAR, ["nirspec_prism"], ngroups={"miri_lrs": 20}) == []
 
 
 def test_per_mode_files_carry_their_own_provenance(stub, tmp_path):
@@ -123,4 +126,12 @@ def test_the_noise_api_refuses_a_non_physical_star_or_saturation_limit(stub, sta
     for call in (noise.noise_job, noise.missing_modes, noise.run_modes):
         with pytest.raises(ValueError, match=match):
             call(star, ["nirspec_prism"], sat_limit=sat_limit)
+    assert stub == []
+
+
+@pytest.mark.parametrize(("mode", "ngroup"), [("miri_lrs", 1), ("nirspec_prism", 0), ("nirspec_prism", 2.5)])
+def test_a_group_count_outside_the_readout_is_refused(stub, mode, ngroup):
+    """Below the readout's minimum, or not whole: refused before any worker run."""
+    with pytest.raises(ValueError, match="groups per integration is not a whole number"):
+        noise.run_modes(STAR, [mode], ngroups={mode: ngroup})
     assert stub == []

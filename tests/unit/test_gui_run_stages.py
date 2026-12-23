@@ -76,7 +76,8 @@ def test_one_bad_mode_is_reported_and_the_others_still_evaluate(monkeypatch):
         "empty": {"wl": [], "reason": "no usable pixels"},
     }
     noise = SimpleNamespace(floors=dict.fromkeys(keys, 0.0), infl=dict.fromkeys(keys, 1.0))
-    o = SimpleNamespace(mode_keys=keys, t_base=2.0, r_bin=100, n_transits=1, noise=noise)
+    limits = dict(radius_prior_pct=3.0, offset_prior_ppm=1000.0)
+    o = SimpleNamespace(mode_keys=keys, t_base=2.0, r_bin=100, n_transits=1, noise=noise, **limits)
     req = SimpleNamespace(goal_meta={"target_mol": None})
     out = gui_run._evaluate_modes({"m": 1}, etc, req, SimpleNamespace(t14=1.0), o)
 

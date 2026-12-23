@@ -148,7 +148,8 @@ job.json:
      "sat_limit": 0.80,
      "modes": [{"key":.., "instrument":.., "mode":.., "config": {...},
                 "strategy": {...}, "background":.., "background_level":..,
-                "ngroup_min":.., "ngroup_max":..}, ...],
+                "ngroup_min":.., "ngroup_max":..,
+                "ngroup":..}, ...],   # optional: the user's group count
      "backend": {...}, "worker_version": ..}   # host cache-key fields; the
                                     worker echoes worker_version into the
                                     provenance
@@ -225,6 +226,11 @@ never presented as maximal. A mode saturated at ngroup_min is kept,
 flagged, with its degraded numbers so the GUI can say why. Channel-level
 saturation comes from the report's 1d curves so the host can exclude or
 flag per pixel.
+
+A job that sets a mode's ``ngroup`` skips the search: the mode runs once at that
+count, "saturated" stays False because the user chose the ramp, and the channel
+census still drops fully saturated pixels and flags partly saturated ones.
+Published PRISM time series let the brightest pixels saturate this way.
 
 Both the search and the "saturated" verdict read the SCENE-WIDE
 fraction_saturation, matching PandExo (on SOSS that is the whole detector

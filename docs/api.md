@@ -54,7 +54,7 @@ Method: [noise_and_binning.md](noise_and_binning.md).
 
 | Function | Arguments | Returns |
 |---|---|---|
-| `noise.run_modes(star, mode_keys, sat_limit=0.80, progress=None, launch=True)` | `star`: `dict(teff K, log_g, metallicity dex, ks_mag)`. `mode_keys`: keys of `instruments.MODES`. | `{mode_key: worker result, "__provenance__": ...}`. One worker batch for every miss. `None` when `launch=False` and a mode is not cached. |
+| `noise.run_modes(star, mode_keys, sat_limit=0.80, progress=None, launch=True, ngroups=None)` | `star`: `dict(teff K, log_g, metallicity dex, ks_mag)`. `mode_keys`: keys of `instruments.MODES`. `ngroups`: groups per integration by mode key, for a ramp set by the user. | `{mode_key: worker result, "__provenance__": ...}`. One worker batch for every miss. `None` when `launch=False` and a mode is not cached. |
 | `noise.missing_modes(star, mode_keys, sat_limit=0.80)` | as above | The modes with no readable cache entry. |
 | `noise.noise_job(star, mode_keys, sat_limit=0.80)`, `noise.job_key(job)` | as above | The worker job dict, and its hash. |
 | `noise.run_pandeia(job, progress=None)` | a whole job | The worker result, cached per whole job. |
@@ -80,10 +80,11 @@ Method: [forecast_statistics.md](forecast_statistics.md) and [noise_and_binning.
 | `binning.bin_model(op, wl_model, y_model)` | model wavelengths um (ascending), model values | Binned values `[n_keep]`. Linear in `y_model`. |
 | `binning.bin_values(op, v_pix)`, `binning.bin_variance(op, var_pix)` | per-pixel values | Count-weighted mean and variance per kept bin. |
 | `binning.smooth_to_native_r(wl_model, y, wl_r, r_curve, band_lo, band_hi, weight=None)` | grids in um, resolving power table | The blurred copy of `y`. |
-| `detect.evaluate_mode(mode_key, mode_result, model, target_mol, R_bin, t_in_s, t_out_s, n_transits, floor_spec, noise_inflation=1.0)` | `model`: `model_cache.load_result` output; `target_mol` may be `None` | One dict per mode: binned `depth`, `depth_wo`, `sigma`, `floor`, `var_phot`, `jac_bins`, `seg`, `sigma_detect`, `sigma_detect_proj`, `warnings`, `saturated`. Raises `detect.ModeUnusable` when the data cannot support the measurement. |
+| `detect.evaluate_mode(mode_key, mode_result, model, target_mol, R_bin, t_in_s, t_out_s, n_transits, floor_spec, noise_inflation=1.0, radius_prior_pct=3.0, offset_prior_ppm=1000.0)` | `model`: `model_cache.load_result` output; `target_mol` may be `None` | One dict per mode: binned `depth`, `depth_wo`, `sigma`, `floor`, `var_phot`, `jac_bins`, `seg`, `sigma_detect`, `sigma_detect_proj`, `sigma_detect_limited`, `warnings`, `saturated`. Raises `detect.ModeUnusable` when the data cannot support the measurement. |
 | `detect.detection_significance(signal, sigma, nuisance=None, marginalize_offset=True)` | `[n_bins]` fractional depth | Profiled sqrt of the chi-square gain. |
 | `detect.detection_metric(r)`, `detect.metric_label(r)` | an `evaluate_mode` result | The reportable score with a flag that says if physical rows were projected, and its label. |
 | `detect.detection_score(result, sigma=None, *, projected=False)` | result | The score under one explicit metric. |
+| `detect.limited_score(result, radius_prior_pct, offset_prior_ppm)` | result, prior widths in percent of the radius and in ppm | The score with Gaussian priors on the radius and the offsets. |
 | `detect.sigma_at_transits(result, n_transits)` | result, count | Per-bin sigma re-scaled to `n_transits`. |
 | `detect.transits_to_target(result, target_sig, *, projected=False)` | result, sigma level | `dict(n, reachable, sig_inf)`. The scan stops at `detect.N_TRANSITS_CAP`. |
 

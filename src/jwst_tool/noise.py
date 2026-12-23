@@ -115,7 +115,25 @@ def backend_fingerprint() -> dict:
     return _BACKEND_FINGERPRINT
 
 
-def noise_job(star: dict, mode_keys: list[str], sat_limit: float = SAT_LIMIT_DEFAULT) -> dict:
+def _checked_ngroup(mode_key: str, ngroup: int) -> int:
+    """Return a user-set group count inside the mode's own range, or refuse it."""
+    m = ins.MODES[mode_key]
+    n = int(ngroup)
+    if n != ngroup or not m["ngroup_min"] <= n <= m["ngroup_max"]:
+        raise ValueError(
+            f"{mode_key}: {ngroup!r} groups per integration is not a whole number from {m['ngroup_min']} to "
+            f"{m['ngroup_max']}, the range of this mode's readout. Give a value in it, or leave it out to let the tool "
+            "take the longest ramp below the saturation limit."
+        )
+    return n
+
+
+def noise_job(
+    star: dict,
+    mode_keys: list[str],
+    sat_limit: float = SAT_LIMIT_DEFAULT,
+    ngroups: dict[str, int] | None = None,
+) -> dict:
     """Return the worker job for a star and modes; every field joins the cache key.
 
     Parameters
@@ -126,6 +144,9 @@ def noise_job(star: dict, mode_keys: list[str], sat_limit: float = SAT_LIMIT_DEF
         Keys of ``instruments.MODES``.
     sat_limit : float
         Fraction of the detector's saturation level a ramp may reach, in (0, 1].
+    ngroups : dict of {str: int} or None
+        Groups per integration by mode key. A mode it leaves out takes the longest ramp whose brightest pixel stays
+        below ``sat_limit``; a mode it names is run as told, and its fully saturated pixels are dropped.
 
     Returns
     -------
@@ -135,7 +156,8 @@ def noise_job(star: dict, mode_keys: list[str], sat_limit: float = SAT_LIMIT_DEF
     Raises
     ------
     ValueError
-        If a star value is not finite, T_eff is not positive, or ``sat_limit`` is not in (0, 1].
+        If a star value is not finite, T_eff is not positive, ``sat_limit`` is not in (0, 1], or a group count is
+        outside its mode's range.
     """
     star_values = {k: float(star[k]) for k in ("teff", "log_g", "metallicity", "ks_mag")}
     if not all(math.isfinite(v) for v in star_values.values()) or star_values["teff"] <= 0:
@@ -161,6 +183,8 @@ def noise_job(star: dict, mode_keys: list[str], sat_limit: float = SAT_LIMIT_DEF
                 "ngroup_max": m["ngroup_max"],
             }
         )
+        if ngroups and key in ngroups:  # only then, so an automatic ramp keeps its cache key
+            modes[-1]["ngroup"] = _checked_ngroup(key, ngroups[key])
     return {
         "refdata": ins.PANDEIA_REFDATA,
         "cdbs": ins.PYSYN_CDBS,
@@ -180,13 +204,13 @@ def job_key(job: dict) -> str:
     return hashlib.sha1(json.dumps(job, sort_keys=True).encode()).hexdigest()[:16]
 
 
-def _mode_key(star: dict, mode_key: str, sat_limit: float) -> str:
+def _mode_key(star: dict, mode_key: str, sat_limit: float, ngroups: dict[str, int] | None = None) -> str:
     """Per-mode cache identity.
 
     The single-mode job's key, so it embeds the star, the mode's full submitted configuration, sat_limit, the
     backend fingerprint, and WORKER_VERSION -- everything that changes the result.
     """
-    return job_key(noise_job(star, [mode_key], sat_limit=sat_limit))
+    return job_key(noise_job(star, [mode_key], sat_limit=sat_limit, ngroups=ngroups))
 
 
 def _read_cached_json(path: Path) -> dict | None:
@@ -209,14 +233,21 @@ def _read_cached_json(path: Path) -> dict | None:
         return None
 
 
-def missing_modes(star: dict, mode_keys: list[str], sat_limit: float = SAT_LIMIT_DEFAULT) -> list[str]:
+def missing_modes(
+    star: dict,
+    mode_keys: list[str],
+    sat_limit: float = SAT_LIMIT_DEFAULT,
+    ngroups: dict[str, int] | None = None,
+) -> list[str]:
     """Return the subset of ``mode_keys`` with no READABLE per-mode cache entry (in order).
 
     Probes readability, not bare existence, quarantining unreadable entries -- so this and ``run_modes`` agree on
     what is missing.
     """
     return [
-        k for k in mode_keys if _read_cached_json(ins.NOISE_CACHE / f"{_mode_key(star, k, sat_limit)}.json") is None
+        k
+        for k in mode_keys
+        if _read_cached_json(ins.NOISE_CACHE / f"{_mode_key(star, k, sat_limit, ngroups)}.json") is None
     ]
 
 
@@ -226,6 +257,7 @@ def run_modes(
     sat_limit: float = SAT_LIMIT_DEFAULT,
     progress: Log | None = None,
     launch: bool = True,
+    ngroups: dict[str, int] | None = None,
 ) -> dict | None:
     """Run the production ETC path: per-mode cache, one worker batch.
 
@@ -241,11 +273,12 @@ def run_modes(
     mode is not cached: the caller that holds no run-limiter slot uses it,
     so a cache entry that vanished since ``missing_modes`` never launches
     Pandeia outside the limiter.
+    ``ngroups`` sets a mode's groups per integration, as in ``noise_job``.
     """
     out: dict = {}
     todo = []
     for k in mode_keys:
-        cached = _read_cached_json(ins.NOISE_CACHE / f"{_mode_key(star, k, sat_limit)}.json")
+        cached = _read_cached_json(ins.NOISE_CACHE / f"{_mode_key(star, k, sat_limit, ngroups)}.json")
         if cached is None:
             todo.append(k)
             continue
@@ -254,7 +287,7 @@ def run_modes(
     if todo and not launch:
         return None
     if todo:
-        result = _run_worker(noise_job(star, todo, sat_limit=sat_limit), progress)
+        result = _run_worker(noise_job(star, todo, sat_limit=sat_limit, ngroups=ngroups), progress)
         prov = result["__provenance__"]
         for k in todo:
             out[k] = result[k]
@@ -264,7 +297,7 @@ def run_modes(
                 continue
             single = {k: result[k], "__provenance__": prov}
             ins.atomic_write(
-                ins.NOISE_CACHE / f"{_mode_key(star, k, sat_limit)}.json",
+                ins.NOISE_CACHE / f"{_mode_key(star, k, sat_limit, ngroups)}.json",
                 lambda fh, s=single: fh.write(json.dumps(s).encode()),  # type: ignore[misc]  # the default binds the loop value
             )
         out["__provenance__"] = prov
