@@ -26,13 +26,12 @@ names the code state it was measured on.
   thread).
 - Tests. Normal suite `python -m pytest tests -q -n 6`; `tests/conftest.py` defaults
   `JAX_PLATFORMS=cpu` and points an unset `JWST_TOOL_OUTPUT_DIR` at a throwaway
-  directory. `tests` at v66 (tool f54ef7f) on daw, 6 workers: 624 passed, 13 skipped in 51 s [M] (two skips are
-  data-root checks, with `VULCAN_FORWARD_DATA` unset). CI
+  directory. `tests` at v67 (tool d339aa4) on daw, 8 workers: 633 passed, 18 skipped in 67 s [M]. CI
   runs the unit suite on Python 3.10-3.12 plus a GUI-smoke job; `full-stack-smoke.yml`
   runs by hand. Slow tier (`JWST_TOOL_RUN_SLOW=1`), one thread per worker:
-  `pytest tests -q -n 14 --dist worksteal` (CLAUDE.md). At v66 (tool b12dc96) on the pinned engines, 14 workers on 15 CPUs: 608
-  passed in 4736 s (1:18:56) [M]; longest the emission AD closure 3348 s and at cadence 1 2733 s, TOI-7169 b 2449 s,
-  PICASO e2e eclipse 2052 s and transit 1991 s.
+  `pytest tests -q -n 14 --dist worksteal` (CLAUDE.md). At v67 (tool d339aa4) on the pinned engines, 14 workers on 15 CPUs: 651
+  passed in 3755 s (1:02:35) [M]; longest the emission AD closure 3248 s and at cadence 1 2806 s, PICASO e2e eclipse
+  2686 s and transit 2431 s, TOI-7169 b 2560 s.
   At v63 (vulcan-forward 07f936d, vulcan3 362d642) a cold rerun of the VULCAN reference is bitwise equal
   to it on the reference's own CPU affinity (10 cores; transit 1127 steps, eclipse 1942), and
   not on 5 cores (eclipse 3140 steps, 0.011 ppm at R = 100; transit 1.5e-7 ppm) [M]: the
