@@ -60,13 +60,17 @@ S_MOLECULES = frozenset({"SO2", "H2S", "OCS", "SO", "SH", "CS", "NS"})
 
 # Network species with no published ExoMolOP k-table: never offered anywhere
 # (correlated-k over the published tables is the only opacity path).
-NO_EXOMOLOP_TABLE = frozenset({"CS2", "C2H6"})
+NO_EXOMOLOP_TABLE = frozenset({"C2H6"})
 
 DT_MAX_S = 1.0e13  # chemistry step-size cap (s); prevents the adaptive-dt balloon
 
+# End of the 0.1 nm photolysis bins, nm; 2 nm above it. The W39b cfg ends them at 240 nm, as VULCAN 2 does, and then
+# samples SH's narrow 315-345 nm lines at a few points: CH4 and CS2 come out up to 1.4 dex high near 3 mbar.
+PHOTO_FINE_TO_NM = 360.0
+
 # model_cache buster (identity = canonical params + this number, never a content
 # hash); bump on any physics or canonical-key-set change.
-_VERSION = 66
+_VERSION = 67
 
 # The W39b cfg's elemental set (number ratios to H, 10x solar): Lodders 2020
 # Table 8 present-day solar (log eps C 8.47, N 7.85, O 8.73, S 7.15; He is

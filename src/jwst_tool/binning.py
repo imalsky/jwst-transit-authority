@@ -405,6 +405,7 @@ def build_operator(
         ok &= np.asarray(valid, bool)[order]
     bin_raw = np.digitize(wl_s, edges) - 1
     nb = len(edges) - 1
+    bin_raw[wl_s == edges[-1]] = nb - 1  # the last bin is closed: make_bins may pin its edge to the reddest pixel
     ok &= (bin_raw >= 0) & (bin_raw < nb)
     if not ok.any():
         raise ValueError(

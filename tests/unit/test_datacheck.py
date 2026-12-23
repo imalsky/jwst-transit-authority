@@ -308,15 +308,15 @@ def test_missing_ktables_are_required_items_with_the_fetch_command(tmp_path, mon
     # reporting green while the data behind every run is entirely absent.
     cfg = _FakeEngineCfg(_fake_root(tmp_path, ["H2O"]))
     monkeypatch.setattr(datacheck, "_engine_config", lambda: cfg)
-    items = {i.key: i for i in datacheck.check_engine_data(["H2O", "CO2"], ["HCN", "CS2"])}
+    items = {i.key: i for i in datacheck.check_engine_data(["H2O", "CO2"], ["HCN", "C2H6"])}
     assert items["ktable:H2O"].status == datacheck.OK
     assert items["ktable:H2O"].required
     assert items["ktable:CO2"].status == datacheck.MISSING
     assert items["ktable:CO2"].required
     assert items["ktable:HCN"].status == datacheck.MISSING
     assert not items["ktable:HCN"].required
-    # CS2 has no published table and is refused upstream: no item for it
-    assert "ktable:CS2" not in items
+    # C2H6 has no published table and is refused upstream: no item for it
+    assert "ktable:C2H6" not in items
     assert "fetch_exomolop --molecules CO2,HCN" in items["ktable:CO2"].remedy
     # the fetcher's provenance record is reported (optional, with the fetch
     # command that backfills it without re-downloading)

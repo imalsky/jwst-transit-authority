@@ -159,7 +159,8 @@ the 10x-solar equilibrium baseline), with the planet identity injected through t
   one of this package's own (`planets.OWN_SFLUX`, in `stellar_flux/`: the sulfur survey's proxies), resolved by
   `planets.sflux_file`; the engine refuses a spectrum that does not cover the network's photolysis thresholds. The
   photolysis zenith angle defaults by science mode (`planets.SL_ANGLE_DEG`): the terminator's slant for a transit,
-  the dayside average for an eclipse.
+  the dayside average for an eclipse. The 0.1 nm photolysis bins run to 360 nm (`model_defs.PHOTO_FINE_TO_NM`), not to
+  the case file's 240 nm: SH's narrow lines at 315-345 nm fall between 2 nm bins, which moves CH4 and CS2.
 - RT: profile `{rp_cm, gs_cgs, rstar_cm}`.
 - noise: star dict to the Pandeia PHOENIX SED and Ks normalization.
 - timing: `t14_hr` to the in- and out-of-transit integration split.

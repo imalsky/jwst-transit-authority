@@ -248,8 +248,8 @@ def test_extra_molecules_resolve_in_engine_and_unknown_refused():
     from vulcan_forward import constants as _vfc
 
     assert "C2H4" in forward.EXTRA_MOLECULES
-    # CS2/C2H6 have no published ExoMolOP k-table: refused, never offered
-    assert forward._NO_EXOMOLOP_TABLE == {"CS2", "C2H6"}
+    # C2H6 has no k-table: refused, never offered
+    assert forward._NO_EXOMOLOP_TABLE == {"C2H6"}
     assert not (forward._NO_EXOMOLOP_TABLE & set(forward.EXTRA_MOLECULES))
     # EVERY extra must resolve in the shared engine's molecule table -- a
     # token listed here but absent there would only fail at run time.

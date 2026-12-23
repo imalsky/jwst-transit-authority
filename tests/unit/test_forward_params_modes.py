@@ -104,9 +104,9 @@ def test_wasp39b_reference_cache_key_and_table_bytes_are_stable():
     # parameter SET moved with it.
     # The G395H SO2 significance behind this configuration is in notes
     # "Composition, C/O bounds and networks".
-    assert forward.params_key(forward.canonical_params(dict(planet="wasp39b", tp_mode="file"))) == "1270fd3a8d128342"
+    assert forward.params_key(forward.canonical_params(dict(planet="wasp39b", tp_mode="file"))) == "48c1ec026ea3a7e7"
     # ... and the bare DEFAULT run is that same atmosphere
-    assert forward.params_key(forward.canonical_params(dict(planet="wasp39b"))) == "1270fd3a8d128342"
+    assert forward.params_key(forward.canonical_params(dict(planet="wasp39b"))) == "48c1ec026ea3a7e7"
     # the sha1 pin is only meaningful re-derived from the file the run
     # actually reads -- this catches the table itself being swapped
     path = tp_tables.shipped_tp_file("wasp39b")
@@ -479,7 +479,7 @@ def test_molecule_list_invariants():
     assert not (set(forward.MOLECULES) & set(forward.EXTRA_MOLECULES))
 
     # ... and one with no published table refuses at the API
-    # ExoMolOP publishes no CS2/C2H6 k-table: the run must refuse at the
+    # ExoMolOP publishes no C2H6 k-table: the run must refuse at the
     # API with the pointed reason, not minutes later inside the RT build.
     for mol in sorted(forward._NO_EXOMOLOP_TABLE):
         with pytest.raises(ValueError, match="no published ExoMolOP k-table"):

@@ -26,6 +26,7 @@ HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "data"
 RSTAR = 0.932 * 6.957e10
 RT_MOLS = ["H2O", "CH4", "CO", "CO2", "H2S", "SH", "SO", "SO2"]
+ZERO_MOLS = ["NH3", "HCN", "C2H2", "OCS"]  # the engine requires them; not among Tsai et al. 2023's eight, so at zero
 # Tsai et al. 2023's own radius convention (their z = 0 sits at 0.8995 bar and
 # equals the catalogue radius).
 ANCHOR = dict(p_ref_bar=0.8995, rp_cm=9.1438268e9, gs_cgs=426.0, rstar_cm=RSTAR)
@@ -35,8 +36,7 @@ def build_trt(wl_lo_um: float, wl_hi_um: float):
     """Return the transmission RT over a wavelength range."""
     return exojax_rt.build_rt_model(
         dict(
-            molecules=RT_MOLS,
-            omit_core_molecules=["NH3", "HCN", "C2H2", "OCS"],  # not among Tsai et al. 2023's eight
+            molecules=RT_MOLS + ZERO_MOLS,
             nu_min=1e4 / wl_hi_um,
             nu_max=1e4 / wl_lo_um,
             art_nlayer=80,
@@ -86,6 +86,7 @@ def depth_ppm(trt, col, cloud=None, wo=None):
     """
     p = np.asarray(trt.p_art_bar)
     vmr = {m: jnp.asarray(_regrid(col["p"], col["vmr"][m], p)) for m in RT_MOLS}
+    vmr |= {m: jnp.zeros(len(p)) for m in ZERO_MOLS}
     args = (
         vmr,
         jnp.asarray(_regrid(col["p"], col["h2"], p)),

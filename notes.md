@@ -8,27 +8,22 @@ names the code state it was measured on.
 
 ## Current state
 
-- Tool 0.73.0 on main. VULCAN is the default chemistry engine, PICASO the second.
-- Floors `vulcan-forward>=0.33.0`, `vulcan3>=0.19.0` (pyproject; the pins' versions). `deploy/pins.env` and
-  the Dockerfile pin vulcan3 5cf7093 (0.19.0) and vulcan-forward afa6f98 (0.33.0), and the Dockerfile pins the
-  tool at a v66 commit. `deploy/requirements-app-lock.txt` is on jax 0.6.2 (the two jax lines changed by hand, the
+- Tool 0.74.0 on main. VULCAN is the default chemistry engine, PICASO the second.
+- Floors `vulcan-forward>=0.42.0`, `vulcan3>=0.21.0` (pyproject; the pins' versions). `deploy/pins.env` and
+  the Dockerfile pin vulcan3 460e343 (0.21.0) and vulcan-forward 172e3b8 (0.42.0), and the Dockerfile pins the
+  tool at the v67 commit. `deploy/requirements-app-lock.txt` is on jax 0.6.2 (the two jax lines changed by hand, the
   rest as generated; installed `--no-deps` in a fresh env on daw it imports the stack, and its `pip check`
   findings name no jax, numpy or scipy pin [M]). The root env has drifted from the lock (30 other pins differ and
   10 are absent, huggingface_hub and pooch among them), so `make_app_lock.py` cannot regenerate it there.
-  The running Space is deployed from these pins (Space commit 045e4f8): stage RUNNING on that commit, the build
+  The running Space is still v66 (Space commit 045e4f8, vulcan3 5cf7093, vulcan-forward afa6f98), so it mixes gases
+  with the biased rule until the next deploy: stage RUNNING on that commit, the build
   log's three BUILD_INFO lines name the pinned commits, and `/_stcore/health` answers ok [M]. All 71 files the boot
   markers name were on the dataset repo at the deploy [M].
-- Cache versions: `model_defs._VERSION` 66, `noise.WORKER_VERSION` 12,
+- Cache versions: `model_defs._VERSION` 67, `noise.WORKER_VERSION` 12,
   `adjoint_diag._ADJ_VERSION` 4, `picaso_engine.WORKER_VERSION` 4. Default keys:
-  transmission `1270fd3a8d128342` (test-pinned), emission `388e3f50ccac54c4`.
-- Fixtures `w39b_v66_reference.npz`, `w39b_picaso_reference.npz` (pinned engines, daw, 10 CPUs each; 13 min, PICASO 64
-  min).
-- The pinned vulcan-forward (0.33.0) mixes gases with a rule that biases every multi-gas spectrum; 0.42.0 replaces it
-  (vulcan-forward notes "Opacity: correlated-k on ExoMolOP"). The tool's cache, both fixtures, the validation data, the
-  pRT references and the figures all carry the old rule until the pin moves, which takes a `_VERSION` bump and all of
-  them regenerated (CLAUDE.md "Caches and versions").
-- The installed editable metadata in the root env reads vulcan-forward 0.39.0 and vulcan3 0.20.0 [M], past the
-  pins; the floors stay.
+  transmission `48c1ec026ea3a7e7` (test-pinned), emission `ebe629c6b7469ece`.
+- Fixtures `w39b_v67_reference.npz`, `w39b_picaso_reference.npz` (pinned engines, daw; 12 min, PICASO 77 min on one
+  thread).
 - Tests. Normal suite `python -m pytest tests -q -n 6`; `tests/conftest.py` defaults
   `JAX_PLATFORMS=cpu` and points an unset `JWST_TOOL_OUTPUT_DIR` at a throwaway
   directory. `tests` at v66 (tool f54ef7f) on daw, 6 workers: 624 passed, 13 skipped in 51 s [M] (two skips are
@@ -139,8 +134,10 @@ names the code state it was measured on.
   VULCAN-JAX `tests/science_sources.yaml`; sncho is the Tsai et al. 2023 89-species file with post-publication rate
   updates (never "exactly the published network"), kept for condensation; ncho 69 species (sulfur refused, never
   dropped). The network says COS where the opacity side says OCS.
-- `CO_BZ_MIN_AD` 0.1 (TOI-7169 b-like case): AD dlnCO vs one-sided FD at margin 0.12 corr 0.9904, scale 1.022; at margin
-  0.05 scale 1.116, a uniform 11-12% AD excess. Two points, one planet.
+- `CO_BZ_MIN_AD` 0.1, on the engine's column-total margin (vulcan-forward from 0.35.0; before, the smallest layer's). AD
+  dlnCO against the one-sided FD row on the TOI-7169 b-like case, `sncho`, v67 [M]: C/O 0.89, margin 0.117 on the build
+  and the converged column, corr 0.9985, scale 1.004; C/O 0.95, margin 0.053, corr 0.9907, scale 1.066. The old margin
+  gave 1.022 at 0.12 and 1.116 at 0.05. Two points, one planet.
 - Condensation: `CONDEN_CFG` (S8, whole-column pin, `mtol_conv` 1e-15, sulfur-allotrope `conver_ignore`, `trun_min =
   stop_conden_time`) was tuned on the 89-species network, each knob measured necessary. The pinned reservoir's jvp-vs-FD
   error is 91%, hence detection-only. Default W39b with `use_condense` (vulcan3 0.10.1): 2344 steps, longdy 0.0998 (0.2%
@@ -280,13 +277,12 @@ names the code state it was measured on.
   Decision records).
 - Against petitRADTRANS 3.4.0 on the same k-tables: engine fixtures rms 0.0013% /
   0.096% / 0.021% (isothermal H2O radius, W39b depth, H2O emission flux). The six
-  `validation/data/atmos_*.npz` (v66, sncho2025), fitted offset at R = 100:
-  transmission residual std WASP-39 b 19.41 ppm, HD 189733 b 4.25, WASP-107 b 51.43, HD
-  209458 b 4.63; emission relative RMS 0.314% / 0.241% (v63: 19.45, 4.31, 45.83, 4.75;
-  0.309% / 0.249%). `atmos_cases.py` solves each column as the tool's baseline does
-  (`certify.certified_solve`): five certify at the config cadence in 1095-5352 steps (223-472 s on 2 CPUs), and
-  WASP-107 b stops at longdy 0.285 there and certifies on the recorded cadence-1 retry (2190 steps, longdy 0.066;
-  2212 s), as the tool's default run does. Then the pRT references take 1 min and the figures 7 min [M, daw]. The Tsai and ERS columns (`inputs/chem_cases.py`) and their
+  `validation/data/atmos_*.npz` (v67, sncho2025), fitted offset at R = 100:
+  transmission residual std WASP-39 b 3.71 ppm, HD 189733 b 0.75, WASP-107 b 19.96, HD
+  209458 b 0.84; emission relative RMS 0.149% / 0.064% (v66, on the biased gas-mixing rule: 19.41, 4.25, 51.43, 4.63;
+  0.314% / 0.241%). `atmos_cases.py` solves each column as the tool's baseline does
+  (`certify.certified_solve`): five certify at the config cadence in 988-8127 steps (98-685 s on one thread), and
+  WASP-107 b certifies only on the recorded cadence-1 retry (2654 steps, longdy 0.051; 2532 s), as the tool's default run does. Then the pRT references take 1 min and the figures 7 min [M, daw]. The Tsai and ERS columns (`inputs/chem_cases.py`) and their
   RT (`rtcase.py`) run at the shipped model top from v62; before, 1e-9 and 1e-8 bar. An isothermal column emits
   pi*B(T) to 6.7e-16. The figure script refuses a stale pRT reference and any cadence mix but one: a column that
   records the tool's cadence-1 retry (`photo_escalated`, at cadence 1) is admitted and labelled in the legend.
@@ -309,7 +305,8 @@ names the code state it was measured on.
   the pressure it blocks to; Heng & Kitzmann 2017). `cloud_top_bar` in a share file IS
   gray mode. Gray is transmission-only: it maps through the SLANT optical depth, while
   emission integrates vertically (~1.4 dex deeper on WASP-39 b).
-- H2/He Rayleigh is on. CS2 and C2H6 have no ExoMolOP file; HSO (1.2e-4) and S2
+- H2/He Rayleigh is on. C2H6 has no k-table. CS2 has the engine's HITRAN-built one, but the tool does not offer it (its
+  effect in ppm is not measured), so a bulk CS2 column is still warned about or refused. HSO (1.2e-4) and S2
   (9.7e-5) exceed SO2 in the W39b photosphere and have no usable line list.
 - `grid_sha256` is not a content hash: `exomolop.table_info()` digests the grids and
   never `kcoeff`. Never key a cache or a provenance claim on it.
@@ -453,8 +450,9 @@ The closure gate is corr > 0.99 and scale within 15%; the FD self-check is the h
   null-direction test; "unconstrained" prints only above `gui_forecast._UNCONSTRAINED_ABOVE` (1e4). `ln_gaussian_curve`
   clips its grid to the solvable C/O range (exp(+-5 sigma) overflows at sigma_ln 142). Mock recovery is the linearized
   identity delta = F^+ J^T Sigma^-1 n, labelled "not a retrieval result".
-- README figure (`fig_readme_example.py`, v66, GUI defaults): PRISM S/N 3.0, G395H 4.8, MIRI LRS 3.4 sigma; log10(C/O)
-  all modes -0.279 +/- 0.025 (v61: 2.6, 4.2, 3.1; -0.279 +/- 0.028). The published G395H detections are 4.5-4.8 sigma.
+- README figure (`fig_readme_example.py`, v67, GUI defaults): PRISM S/N 3.2, G395H 5.2, MIRI LRS 3.4 sigma, and 3.2, 5.2
+  and 6.2 with the radius and offsets limited; log10(C/O) all modes -0.286 +/- 0.028 (v66: 3.0, 4.8, 3.4; -0.279 +/-
+  0.025). The published G395H detections are 4.5-4.8 sigma.
 - The slow closure tests pass cold: 5 passed in 57 min on 4 cores. No test exercises the cadence-1 AD retry: every
   measured column certifies at the config cadence under the cap; the retry is measured end to end on TOI-7169 b only.
 
@@ -514,7 +512,12 @@ The closure gate is corr > 0.99 and scale within 15%; the FD self-check is the h
   `tint_from_default`) `e6740cd97004d730` / `b482928cce0eeca8`; v65 (the second survey campaign's system values and UV
   files for the four shared planets, engine pins at vulcan3 6698920 and vulcan-forward f7fc352) `7f7f56ec2ef7cdba` /
   `0d0739f861cf8435` (the values: "Structure: T-P, Kzz, gravity anchor, model top"); v66 (engine pins at vulcan3
-  5cf7093 and vulcan-forward afa6f98) the current keys ("Current state").
+  5cf7093 and vulcan-forward afa6f98) `1270fd3a8d128342` / `388e3f50ccac54c4`; v67 (engine pins at vulcan3 460e343 and
+  vulcan-forward 172e3b8, 0.1 nm photolysis bins to 360 nm) the current keys ("Current state").
+- v67 against v66 at R = 100, ppm [M]: VULCAN transit mean +10.6 (-7.9 at 2.70 um to +72.4 at 4.46 um), eclipse mean
+  -0.6 (-9.0 to +3.4); PICASO transit mean +11.0 (-16.4 to +78.1), eclipse mean -1.8 (-28.4 to +8.5). Most of it
+  is the gas-mixing rule [I] (vulcan-forward notes "Opacity: correlated-k on ExoMolOP"): PICASO, whose chemistry does
+  not read the photolysis grid, moves as much.
 - v65 against v64 at R = 100: VULCAN transit +25.2 ppm median (max 26.5 at 2.90 um, SO2 band +22.6), eclipse -13.2
   ppm median (-3.7%, max 41.9 at 5.13 um); PICASO transit +7.4 median (max 48.4 at 3.34 um), eclipse -25.6 (-6.3%,
   max 67.2 at 4.83 um) [M]. v66 against v65: the VULCAN reference equal to 0.0000 ppm in both modes [M], the pin move

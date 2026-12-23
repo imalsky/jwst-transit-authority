@@ -350,7 +350,7 @@ def test_emission_mode_archive_fill_skips_transit_duration():
     ("widget", "value", "field"),
     # the molecule selectbox keys on the extra-molecule selection, so the key
     # carries the default extra set (jwst_tool.app: K("mol_<provider>_<mols>"));
-    # CS2/C2H6 are out of the default (no ExoMolOP table); SH+SO are in
+    # C2H6 has no table and CS2 is not offered; SH+SO are in
     # (measured 10.0 and 48.1 ppm on W39b -- forward.EXTRA_MOLECULES_DEFAULT)
     [
         ("n0_mol_vulcan_sncho2025_C2H2_C2H4_H2S_HCN_OCS_SH_SO", "CO2", "target_mol"),  # not a canonical param

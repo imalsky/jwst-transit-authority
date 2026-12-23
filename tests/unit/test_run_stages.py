@@ -437,3 +437,12 @@ def test_the_producer_stamp_names_a_dirty_checkout_and_omits_an_unversioned_one(
         },
     )
     assert provenance.producer_commits() == ["a=" + "1" * 12, "b=" + "2" * 12 + "+dirty"]
+
+
+def test_a_photolysis_run_keeps_the_fine_bins_over_the_sh_lines():
+    """SH's narrow lines end near 360 nm; the W39b cfg's fine bins end at 240 nm, which misplaces CH4 and CS2."""
+    from jwst_tool import chem_build
+
+    cp = forward.canonical_params({"planet": "wasp39b"})
+    assert chem_build._cfg_overrides(cp, 9.5e9, _quiet)["dbin_12trans"] == 360.0
+    assert "dbin_12trans" not in chem_build._cfg_overrides({**cp, "use_photo": False}, 9.5e9, _quiet)

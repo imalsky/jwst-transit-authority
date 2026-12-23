@@ -7,19 +7,19 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from jwst_tool.model_defs import NO_EXOMOLOP_TABLE, NZ_DEFAULT, T_WINDOW
+from jwst_tool.model_defs import EXTRA_MOLECULES, MOLECULES, NZ_DEFAULT, T_WINDOW
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
 
     from jwst_tool.tool_types import AnyArray, Log
 
-# Minimum positivity margin for the AD dlnCO row. The engine's co_bz_bound =
-# ln(1 + min_z(OO_z/OC_z)) is the largest ln C/O increment before some layer's
-# fixed-O factor b_z turns nonpositive. Empirical, set by closure against the
-# certified one-sided FD row; a literal so an FD step change cannot
-# move the AD gate silently. FD has no equivalent limit: it re-initializes
-# the equilibrium seed per stencil point and never uses the b_z map.
+# Minimum oxygen margin for the AD dlnCO row: the engine's ln(1 + OO/OC) on
+# column totals, the ln C/O increase at which the carbon carriers would hold
+# all the oxygen. Empirical: against the certified one-sided FD row the AD row
+# is 0.4% high at a margin of 0.117 and 6.6% high at 0.053 (notes
+# "Composition, C/O bounds and networks"). A literal, so an FD step change
+# cannot move the AD gate silently.
 CO_BZ_MIN_AD = 0.1
 
 
@@ -266,8 +266,11 @@ _NOT_A_K_TABLE_ABSORBER = frozenset(
 
 
 def table_species(molecules: dict) -> set[str]:
-    """Return the network names of the species the engine can build opacity for, from its molecule table."""
-    return {v["vulcan"] for k, v in molecules.items() if k not in NO_EXOMOLOP_TABLE}
+    """Return the network names of the species a run can carry opacity for: those offered here and in the engine table.
+
+    CS2 has an engine table and is not offered here, so a CS2-rich column is still warned about or refused.
+    """
+    return {v["vulcan"] for k, v in molecules.items() if k in MOLECULES or k in EXTRA_MOLECULES}
 
 
 def unmodeled_absorbers(

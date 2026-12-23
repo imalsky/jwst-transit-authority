@@ -41,8 +41,8 @@ RUN conda create -y -n app python=3.12 \
 # Changing an ARG default busts the cache of the layers that use it, so the
 # pins are also the cache-bust. The build FAILS on a pin/rev-parse mismatch;
 # BUILD_INFO records the enforced pins.
-ARG VULCAN3_SHA=5cf70931bb350f14994f34c5d0a3f1e570f6dbab
-ARG VULCAN_FORWARD_SHA=afa6f9822e3f0c2b025f24658fbb29dc8ce91642
+ARG VULCAN3_SHA=460e3434f66da9e69dc5f2bdf194e703b919d83e
+ARG VULCAN_FORWARD_SHA=172e3b8113dd23fb2594c0299149449078317a04
 ARG JWST_TOOL_SHA=b12dc961a8e9b5d61da7f9d6eae63475dc7116db
 RUN set -e; \
     for spec in \

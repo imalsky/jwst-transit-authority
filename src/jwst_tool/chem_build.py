@@ -21,6 +21,7 @@ from jwst_tool.model_defs import (
     GUILLOT_F_REDIST,
     NETWORKS,
     P_BTM_FILE_BAR,
+    PHOTO_FINE_TO_NM,
     TP_PARAM_NAMES,
     active_molecules,
     chem_p_span_dyn,
@@ -249,6 +250,7 @@ def _cfg_overrides(cp: dict, rp_cm: float, log: Log) -> dict:
     if cp["use_photo"]:  # photolysis geometry/averaging knobs
         ovr["sl_angle"] = float(np.deg2rad(cp["sl_angle_deg"]))
         ovr["f_diurnal"] = cp["f_diurnal"]
+        ovr["dbin_12trans"] = PHOTO_FINE_TO_NM
     if cp["use_condense"]:
         # canonical_params already confirmed detection-only, photo on and
         # moldiff on; the engine rebuilds the arrays on-graph per solve

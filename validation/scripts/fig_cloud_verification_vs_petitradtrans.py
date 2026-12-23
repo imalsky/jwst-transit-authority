@@ -37,11 +37,11 @@ def binned(w, d, edges, min_count=2):
 z = np.load(rc.DATA / "prt_spectrum_w39b.npz")
 m = json.loads(bytes(z["meta"].tobytes()).decode())
 cfg, deck = m["config"], m["deck"]
+# the reference holds H2O alone: the other gases the engine requires are listed at zero mixing ratio
+ABSENT = ["CO2", "CO", "CH4", "NH3", "HCN", "H2S", "SO2", "C2H2", "OCS", "SO"]
 trt = rc.exojax_rt.build_rt_model(
     dict(
-        molecules=["H2O"],
-        # a one-molecule reference by design
-        omit_core_molecules=["CO2", "CO", "CH4", "NH3", "HCN", "H2S", "SO2", "C2H2", "OCS", "SO"],
+        molecules=["H2O", *ABSENT],
         nu_min=1e4 / cfg["wl_um"][1],
         nu_max=1e4 / cfg["wl_um"][0],
         art_nlayer=cfg["nlayer"],
@@ -56,7 +56,7 @@ trt = rc.exojax_rt.build_rt_model(
 )
 n = len(trt.p_art_bar)
 ins = dict(
-    vmr={"H2O": jnp.full(n, cfg["vmr"]["H2O"])},
+    vmr={"H2O": jnp.full(n, cfg["vmr"]["H2O"])} | {m: jnp.zeros(n) for m in ABSENT},
     vmr_h2=jnp.full(n, cfg["vmr"]["H2"]),
     vmr_he=jnp.full(n, cfg["vmr"]["He"]),
     T_art=jnp.full(n, cfg["T_iso_K"]),

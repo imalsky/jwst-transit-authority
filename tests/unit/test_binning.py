@@ -180,6 +180,13 @@ def test_rebinning_nested_vs_direct():
     assert np.allclose(num[den > 0] / den[den > 0], d_c, rtol=1e-12)
 
 
+def test_the_last_bin_keeps_a_pixel_on_its_upper_edge():
+    """make_bins pins its edges to the first and last usable pixel, and both must be binned."""
+    wl = np.geomspace(1.0, 5.0, 1000)
+    op = binning.build_operator(wl, np.ones(wl.size), noise_mod.make_bins(wl[0], wl[-1], 100.0))
+    assert int(np.sum(op["n_pix"])) == wl.size
+
+
 def test_segment_ids_and_bin_segments():
     """NRS1|NRS2-style gap makes two segments; a smooth grid makes one; ids
     are order-independent; duplicate wavelengths never split segments; kept

@@ -26,7 +26,7 @@ import jax.numpy as jnp
 from vulcan_forward import exojax_rt
 
 RSTAR_W39 = 0.932 * 6.957e10
-# Single-molecule and reduced references by design: each build names the core absorbers it leaves out.
+# The references hold one molecule, or eight: the other gases the engine requires are listed at zero mixing ratio.
 NOT_H2O = ["CO2", "CO", "CH4", "NH3", "HCN", "H2S", "SO2", "C2H2", "OCS", "SO"]
 RJ = 7.1492e9
 KB, MH = 1.380649e-16, 1.66053907e-24
@@ -37,13 +37,17 @@ def load(name):
     return z, json.loads(bytes(np.asarray(z["meta"])))
 
 
+def h2o_only(n, vmr):
+    """Return the mixing ratios of a column whose only absorber is H2O."""
+    return {"H2O": jnp.full(n, vmr)} | {m: jnp.zeros(n) for m in NOT_H2O}
+
+
 def isothermal_h2o():
     z, _ = load("prt_ref_isothermal_h2o_trans.npz")
     n = 100
     trt = exojax_rt.build_rt_model(
         dict(
-            molecules=["H2O"],
-            omit_core_molecules=NOT_H2O,
+            molecules=["H2O", *NOT_H2O],
             nu_min=2000.0,
             nu_max=10000.0,
             art_nlayer=n,
@@ -57,7 +61,7 @@ def isothermal_h2o():
     )
     zeros = jnp.zeros(n)
     depth = np.asarray(
-        trt.transmission_depth({"H2O": jnp.full(n, 1e-3)}, zeros, jnp.full(n, 1000.0), jnp.full(n, 2.33), vmr_he=zeros)
+        trt.transmission_depth(h2o_only(n, 1e-3), zeros, jnp.full(n, 1000.0), jnp.full(n, 2.33), vmr_he=zeros)
     )
     o = np.argsort(trt.wl_um)
     wl, r = trt.wl_um[o], np.sqrt(depth[o]) * RSTAR_W39 / 1e5
@@ -67,7 +71,7 @@ def isothermal_h2o():
 
 def w39b_8species():
     z, _ = load("prt_ref_w39b_8species_trans.npz")
-    mols = ["H2O", "CH4", "CO", "CO2", "H2S", "SH", "SO", "SO2"]
+    mols, absent = ["H2O", "CH4", "CO", "CO2", "H2S", "SH", "SO", "SO2"], ["NH3", "HCN", "C2H2", "OCS"]
     cols = ["P_dyn", "T", "z", "mu", "H2", "H2O", "CH4", "CO", "CO2", "H2S", "S", "S2", "SH", "SO", "SO2"]
     raw = np.genfromtxt(fs.DATA / "ers2023" / "photochem" / "wasp39b_10Xsolar_evening_vulcan.txt", skip_header=2)
     c = {k: raw[:, i] for i, k in enumerate(cols)}
@@ -83,8 +87,7 @@ def w39b_8species():
     n = 80
     trt = exojax_rt.build_rt_model(
         dict(
-            molecules=mols,
-            omit_core_molecules=["NH3", "HCN", "C2H2", "OCS"],  # not among the reference's eight
+            molecules=mols + absent,
             nu_min=1e4 / 5.0,
             nu_max=1e4 / 3.0,
             art_nlayer=n,
@@ -102,7 +105,7 @@ def w39b_8species():
     zeros = jnp.zeros(n)
     depth = np.asarray(
         trt.transmission_depth(
-            {m: jnp.asarray(regrid(c[m], p)) for m in mols},
+            {m: jnp.asarray(regrid(c[m], p)) for m in mols} | {m: zeros for m in absent},
             zeros,
             jnp.asarray(regrid(c["T"], p, log=False)),
             jnp.asarray(regrid(c["mu"], p, log=False)),
@@ -119,8 +122,7 @@ def emission_h2o():
     z, _ = load("prt_ref_emission_h2o.npz")
     n = 80
     prof = dict(
-        molecules=["H2O"],
-        omit_core_molecules=NOT_H2O,
+        molecules=["H2O", *NOT_H2O],
         nu_min=1e4 / 5.0,
         nu_max=1e4 / 3.0,
         art_nlayer=n,
@@ -137,9 +139,7 @@ def emission_h2o():
     x = (np.log10(p) + 6.0) / 8.0
     zeros = jnp.zeros(n)
     flux = np.asarray(
-        emod.emission_flux(
-            {"H2O": jnp.full(n, 1e-3)}, zeros, jnp.asarray(900.0 + 1300.0 * x), jnp.full(n, 2.33), vmr_he=zeros
-        )
+        emod.emission_flux(h2o_only(n, 1e-3), zeros, jnp.asarray(900.0 + 1300.0 * x), jnp.full(n, 2.33), vmr_he=zeros)
     )
     wl = 1e4 / np.asarray(emod.nu_grid)
     o = np.argsort(wl)
@@ -156,8 +156,7 @@ def grey_absorber():
     n = 120
     trt = exojax_rt.build_rt_model(
         dict(
-            molecules=["H2O"],
-            omit_core_molecules=NOT_H2O,
+            molecules=["H2O", *NOT_H2O],
             nu_min=1e4 / 5.0,
             nu_max=1e4 / 3.0,
             art_nlayer=n,
@@ -178,7 +177,7 @@ def grey_absorber():
     for k in kappas:
         depth = np.asarray(
             trt.transmission_depth(
-                {"H2O": zeros},
+                h2o_only(n, 0.0),
                 zeros,
                 jnp.full(n, T),
                 jnp.full(n, mu),
