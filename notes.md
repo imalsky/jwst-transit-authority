@@ -23,6 +23,10 @@ names the code state it was measured on.
   transmission `1270fd3a8d128342` (test-pinned), emission `388e3f50ccac54c4`.
 - Fixtures `w39b_v66_reference.npz`, `w39b_picaso_reference.npz` (pinned engines, daw, 10 CPUs each; 13 min, PICASO 64
   min).
+- The pinned vulcan-forward (0.33.0) mixes gases with a rule that biases every multi-gas spectrum; 0.42.0 replaces it
+  (vulcan-forward notes "Opacity: correlated-k on ExoMolOP"). The tool's cache, both fixtures, the validation data, the
+  pRT references and the figures all carry the old rule until the pin moves, which takes a `_VERSION` bump and all of
+  them regenerated (CLAUDE.md "Caches and versions").
 - The installed editable metadata in the root env reads vulcan-forward 0.39.0 and vulcan3 0.20.0 [M], past the
   pins; the floors stay.
 - Tests. Normal suite `python -m pytest tests -q -n 6`; `tests/conftest.py` defaults
@@ -473,7 +477,7 @@ The closure gate is corr > 0.99 and scale within 15%; the FD self-check is the h
 ## Performance and run limits
 
 - Default W39b transmission cold run (nz 100): RT build 7 s, chemistry ~40-80 s, one
-  spectrum ~3 s per `ckd.overlap` fold; the GUI passes `wo_mols = [target]` on detect and
+  spectrum ~3 s per `ckd.overlap` fold (transmission stops folding at vulcan-forward 0.42.0); the GUI passes `wo_mols = [target]` on detect and
   `[]` on constrain. Runtime prior: `_wo_min = 0.05 n_mols (nz/100)` min on detect; AD
   rows 1.5 solve-equivalents per chemistry row (measured 0.74-1.85). The bar hands over
   to the measured pace a third of the way in.
