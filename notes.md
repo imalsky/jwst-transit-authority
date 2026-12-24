@@ -464,6 +464,23 @@ The closure gate is corr > 0.99 and scale within 15%; the FD self-check is the h
 - `sigma_detect` is a conditional matched-template S/N; the label names the rows
   actually projected. Fisher numbers are local Cramer-Rao bounds, disclosed everywhere.
   The C/O row within one stencil of C/O = 1 is an oxygen-rich-side local derivative.
+- The forecast widths against two finished retrievals [M, `scratch/fisher_vs_retrieval/compare.py`]: `jacobian.fd_row`
+  and `fisher.combined_forecast` on saved finite-difference solves of the retrieval's own model at one posterior row,
+  with the run's own bins and errors. So this tests the linear forecast and the choice of free parameters, not the
+  tool's spectra or Pandeia noise. Ratio of the forecast width to the posterior's 16-84 % half width:
+
+  | Free parameters (lnR0 and offsets always) | HD 189733 b [M/H] | HD 189733 b C/O | WASP-39 b [M/H] | WASP-39 b C/O |
+  |---|---|---|---|---|
+  | the default pair, [M/H] and C/O | 0.62 | 0.77 | 0.23 | 0.62 |
+  | also Kzz, the four Guillot numbers and the cloud deck | 1.56 | 1.22 | 1.31 | 1.29 |
+  | all the retrieval's, with its offsets and prior widths | 0.67 | 0.99 | 1.13 | 0.94 |
+
+  The posterior half widths are 0.120 and 0.124 dex (HD 189733 b), 0.097 and 0.117 dex (WASP-39 b). The default is too
+  narrow because it holds the T-P profile, Kzz, clouds and S/O fixed. The second row is too wide because the tool has no
+  priors and gives every detector an offset, where the retrieval keeps one group as reference. Both runs carry the older
+  gas mixing, on both sides of the ratio. Weak points: one row per planet; the WASP-39 b run stopped early and failed
+  its cold spot-check; and the h-vs-2h gate would refuse Kzz and T_int on both planets, and T_irr on WASP-39 b, at
+  these steps.
 - Binned scores on the high-R gratings are sound: every analysis bin (R <= 500) is wider
   than the R = 1000 bands; a caption fires at r_bin >= 250 when a mode outresolves the
   model.
