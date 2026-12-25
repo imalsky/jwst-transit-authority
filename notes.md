@@ -463,23 +463,34 @@ The closure gate is corr > 0.99 and scale within 15%; the FD self-check is the h
 - `sigma_detect` is a conditional matched-template S/N; the label names the rows
   actually projected. Fisher numbers are local Cramer-Rao bounds, disclosed everywhere.
   The C/O row within one stencil of C/O = 1 is an oxygen-rich-side local derivative.
-- The forecast widths against two finished retrievals [M, `scratch/fisher_vs_retrieval/compare.py`]: `jacobian.fd_row`
-  and `fisher.combined_forecast` on saved finite-difference solves of the retrieval's own model at one posterior row,
-  with the run's own bins and errors. So this tests the linear forecast and the choice of free parameters, not the
-  tool's spectra or Pandeia noise. Ratio of the forecast width to the posterior's 16-84 % half width:
+- The forecast widths against five finished survey retrievals [M, `scratch/fisher_vs_retrieval/survey5/compare5.py`,
+  `extra5.py`]: `jacobian.fd_row` and `fisher.combined_forecast` on finite differences of the retrieval's own model at the
+  tool's `FD_STEPS`, with the run's bins and errors (vulcan3 5f5aa1f, vulcan-forward ac57d5e). So this tests the linear
+  forecast and the choice of free parameters, not the tool's spectra, the AD rows or Pandeia noise. Two posterior rows
+  per planet, the best fit / the row nearest the median; each re-solve matches the run's log L to 0.003. Ratio of the
+  forecast width to the posterior's 16-84 % half width (lnR0 and offsets are always free):
 
-  | Free parameters (lnR0 and offsets always) | HD 189733 b [M/H] | HD 189733 b C/O | WASP-39 b [M/H] | WASP-39 b C/O |
-  |---|---|---|---|---|
-  | the default pair, [M/H] and C/O | 0.62 | 0.77 | 0.23 | 0.62 |
-  | also Kzz, the four Guillot numbers and the cloud deck | 1.56 | 1.22 | 1.31 | 1.29 |
-  | all the retrieval's, with its offsets and prior widths | 0.67 | 0.99 | 1.13 | 0.94 |
+  | | WASP-96 b | WASP-15 b | HD 189733 b | NGTS-2 b | TOI-1130 b |
+  |---|---|---|---|---|---|
+  | posterior half width, [M/H] and C/O (dex) | 0.23, 0.20 | 0.35, 0.23 | 0.17, 0.24 | 0.38, 0.32 | 0.74, 0.44 |
+  | [M/H], the default pair | 0.53 / 0.73 | 0.77 / 0.92* | 0.52 / 0.65 | 0.74* / 0.64 | 0.69 / 1.36 |
+  | C/O, the default pair | 0.94 / 1.08 | 1.46 / 0.50* | 0.57 / 0.65 | 0.43* / 1.84 | 0.88 / 1.53 |
+  | [M/H], also Kzz, Guillot, clouds | 1.93 / 1.89 | - / 3.05* | 1.37 / 1.75 | 2.93* / 4.02 | 1.50 / 3.80 |
+  | C/O, also Kzz, Guillot, clouds | 1.29 / 3.92 | - / 1.98* | 1.98 / 1.23 | 0.72* / 4.07 | 3.84 / 4.59 |
+  | [M/H], the same with the retrieval's prior widths | 1.01 / 1.12 | - / 1.21* | 0.85 / 1.04 | 1.21* / 0.68 | 0.75 / 0.69 |
+  | C/O, the same with the retrieval's prior widths | 1.00 / 1.20 | - / 0.76* | 0.67 / 0.74 | 0.48* / 1.23 | 0.89 / 1.00 |
 
-  The posterior half widths are 0.120 and 0.124 dex (HD 189733 b), 0.097 and 0.117 dex (WASP-39 b). The default is too
-  narrow because it holds the T-P profile, Kzz, clouds and S/O fixed. The second row is too wide because the tool has no
-  priors and gives every detector an offset, where the retrieval keeps one group as reference. Both runs carry the older
-  gas mixing, on both sides of the ratio. Weak points: one row per planet; the WASP-39 b run stopped early and failed
-  its cold spot-check; and the h-vs-2h gate would refuse Kzz and T_int on both planets, and T_irr on WASP-39 b, at
-  these steps.
+  `*`: the h-vs-2h gate refuses the C/O row there (C/O 0.75 and 0.80; errors 0.42 and 0.82), so the finite-difference
+  method gives no forecast. `-`: three T-P rows have uncertified stencil points. With all nine parameters free, 6 of the
+  10 points have at least one refused row (Kzz, T_int, T_irr, kappa_IR, gamma or C/O); the table uses such a row anyway
+  where it exists. TOI-1130 b's retrieval is close to its priors (C/O 0.77 of the prior's width), and the forecast says
+  the same: 0.4 to 0.7 dex on C/O.
+  The default pair is too narrow in [M/H] because it holds the T-P profile, Kzz, clouds and S/O fixed. Freeing them
+  overshoots because the tool has no priors: adding the retrieval's prior widths (a uniform prior as a Gaussian of the
+  same variance), and nothing else, brings both back to 0.67-1.23 where the C/O row passes. The retrieval's correlated
+  errors, reference offset, S/O and mass on top move the [M/H] ratio by at most 0.34 and the C/O ratio by at most 0.29.
+  An earlier check on two older runs (HD 189733 b, and a WASP-39 b run that stopped early) gave the same pattern:
+  default 0.23-0.77, all free 1.22-1.56.
 - Binned scores on the high-R gratings are sound: every analysis bin (R <= 500) is wider
   than the R = 1000 bands; a caption fires at r_bin >= 250 when a mode outresolves the
   model.
