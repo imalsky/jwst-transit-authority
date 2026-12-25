@@ -6,6 +6,7 @@ table is built from (the validated jax_paper pairing logic, inlined).
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from jwst_tool import adjoint_diag
 
@@ -72,8 +73,6 @@ def test_adjoint_key_tracks_chemistry_and_species():
 
 def test_run_adjoint_refuses_condensing_states():
     # condensing states are refused up front, before any heavy import
-    import pytest
-
     with pytest.raises(RuntimeError, match="condensing state"):
         adjoint_diag.run_adjoint(_p(use_condense=True, network="sncho"), "SO2", log=lambda *a: None)
 
@@ -112,3 +111,30 @@ def test_temperature_sensitivity_rebuilds_rates_from_the_parsed_network():
         lambda msg: None,
     )
     adjoint_diag._temperature_sensitivity(c, {"use_photo": False}, chem_funs.NETWORK, {})
+
+
+@pytest.mark.parametrize(("ok", "final_dt"), [(True, 2.0e6), (False, 3.8e4)])
+def test_audit_runs_at_the_final_time_step(ok, final_dt):
+    """The step VULCAN 3 finished with is the one audited and returned; a failed audit there refuses the run."""
+    steps = []
+
+    def audit_adjoint_scope(*_args, body_dt, **_kw):
+        steps.append(body_dt)
+        return {
+            "ok": ok,
+            "findings": [{"code": "fixed_point_defect", "severity": "error", "message": "m"}],
+            "worst_cells": [{"species": "SO2", "layer": 3, "rel_defect": 0.5, "ymix": 1.0e-6}],
+            "max_rel_defect": 0.5,
+            "loss_footprint_defect": 0.0,
+            "n_clip_dead_excluded": 0,
+        }
+
+    ssg = SimpleNamespace(audit_adjoint_scope=audit_adjoint_scope)
+    integ, final = SimpleNamespace(config=None), SimpleNamespace(dt=final_dt)
+    c = adjoint_diag._Converged(ssg, None, None, None, None, integ, final, None, None, None, lambda msg: None)
+    if ok:
+        assert adjoint_diag._audit_scope(c)[1] == final_dt
+    else:
+        with pytest.raises(RuntimeError, match="SO2 layer 3"):
+            adjoint_diag._audit_scope(c)
+    assert steps == [final_dt]

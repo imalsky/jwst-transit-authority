@@ -19,7 +19,7 @@ names the code state it was measured on.
   log's three BUILD_INFO lines name the pinned commits, and `/_stcore/health` answers ok [M]. To roll back to v66,
   upload the Space files of Space commit 045e4f8 again.
 - Cache versions: `model_defs._VERSION` 67, `noise.WORKER_VERSION` 12,
-  `adjoint_diag._ADJ_VERSION` 4, `picaso_engine.WORKER_VERSION` 4. Default keys:
+  `adjoint_diag._ADJ_VERSION` 5, `picaso_engine.WORKER_VERSION` 4. Default keys:
   transmission `48c1ec026ea3a7e7` (test-pinned), emission `ebe629c6b7469ece`.
 - Fixtures `w39b_v67_reference.npz`, `w39b_picaso_reference.npz` (pinned engines, daw; 12 min, PICASO 77 min on one
   thread).
@@ -915,11 +915,14 @@ Real, small, and out of todo.md by decision; nothing here changes a shipped numb
   boundary (one extra offset nuisance); that mode is saturated and already excluded.
 - The archive snapshot carries two unread columns (`st_spectype`, `pl_bmassprov`); drop
   them at the next networked `archive-refresh`.
-- `adjoint_diag.run_adjoint` on the default WASP-39 b state is refused by its own scope
-  audit at every probe step; the module stays (maintainer decision). Tightening `yconv_cri`
-  does not help there: 1e-2, 1e-3 and 1e-4 gave a bit-identical converged state, longdy
-  0.0997 in all three [M]. The dL/dT stage rebuilds its rates from the parsed network, never the packed arrays
-  (`tests/unit/test_adjoint_diag.py`); a state that passes the audit has not been run end to end.
+- `adjoint_diag.run_adjoint` audits and solves at the run's final time step. The default WASP-39 b state with SO2 runs
+  end to end there (vulcan3 5f5aa1f, daw, 8 threads) [M]: step 1.14e6 s, audit ok, max_rel_defect 0.0083,
+  loss_footprint_defect 1.4e-6, resid_median 0.0088, ensemble_spread 0.0057, magnitudes trusted; 50 min and 10 GB,
+  reactions 26 min and dL/dT 22 min. At the fixed steps of `BODY_MAP_DT_CANDIDATES` (3e6 to 1e8 s) the audit refused the
+  same case at every step. Tightening `yconv_cri` did not help there: 1e-2, 1e-3 and 1e-4 gave a bit-identical converged
+  state, longdy 0.0997 in all three [M]. A final step above vulcan3's 1e10 s limit is refused by vulcan3 itself; the
+  tool's `DT_MAX_S` allows one. The dL/dT stage rebuilds its rates from the parsed network, never the packed arrays
+  (`tests/unit/test_adjoint_diag.py`).
 - `pandexo_worker._pandexo_commit` has no unit test; check it by hand at the next parity
   run.
 - A PICASO Guillot/file configuration for the custom planet restores the registry

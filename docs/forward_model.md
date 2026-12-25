@@ -101,10 +101,9 @@ read it. Contract, all recorded in the npz:
 
 * same build path as the forecasts (``chem_build.assemble_chem``); the
   geometry/operator splice is ``make_body_terms``, never a manual one.
-* the scope audit runs FIRST and an audit error refuses the run. It scans
-  the upstream ``BODY_MAP_DT_CANDIDATES`` (near-zero trace cells oscillate
-  under small probe steps); the gradient uses the first passing ``body_dt``
-  and the scan trail is cached.
+* the scope audit runs FIRST and an audit error refuses the run. The audit
+  and the gradient both use the run's final time step, ``final.dt``, as
+  ``body_dt``: the steady state depends on the time step.
 * magnitudes are trusted only when resid_median <= 0.2 AND ensemble_spread
   <= 0.15 (upstream thresholds); otherwise the result is a RANKING.
   ``pair_antisym`` is a diagnostic only, never a trust gate.

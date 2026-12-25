@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from jwst_tool.tool_types import AnyArray, Log
 
 ADJOINT_CACHE = _ins.OUTPUT_DIR / "adjoint_cache"
-_ADJ_VERSION = 4  # bump to invalidate cached adjoint diagnostics
+_ADJ_VERSION = 5  # bump to invalidate cached adjoint diagnostics
 
 # Loss-layer window (bar): transmission probes ~mbar-0.1 bar; picking the
 # peak-VMR layer inside it keeps a deep quenched maximum from hijacking the loss.
@@ -112,96 +112,51 @@ class _Converged:
     log: Log
 
 
-def _audit_refusal(a: dict, audit_trail: list, findings: list) -> str:
-    """Say which cells block the audit and whether they are creeping or oscillating.
-
-    A genuine fixed point has G(y) -> y as body_dt -> 0, so a defect that does not fall with the probe step is
-    oscillation: never relax the gate to get past it. Measured basis: notes "Known and deliberately untracked".
-    """
-    errors = [f for f in findings if str(f.get("severity", "")).lower() == "error"]
+def _audit_refusal(audit: dict, body_dt: float) -> str:
+    """Say which cells block the audit. Measured basis: notes "Known and deliberately untracked"."""
+    errors = [f for f in audit["findings"] if f["severity"] == "error"]
     worst = [
         f"{w['species']} layer {w['layer']} (defect {w['rel_defect']:.2f}, ymix {w['ymix']:.1e})"
-        for w in (a.get("worst_cells") or [])[:3]
+        for w in audit["worst_cells"][:3]
     ]
-    by_dt = sorted(audit_trail, key=lambda r: r["body_dt"])
-    falls = len(by_dt) > 1 and by_dt[0]["max_rel_defect"] < 0.5 * by_dt[-1]["max_rel_defect"]
-    diag = (
-        "the defect FALLS with the probe step, so these cells are still "
-        "creeping at the forward tolerance -- converging y_star tighter "
-        "(lower yconv_cri) may certify them"
-        if falls
-        else "the defect does NOT fall with the probe step, so no probe step "
-        "certifies this state, and tightening yconv_cri is unlikely to help "
-        "either. Do not relax this gate to get past it"
-    )
-    dead = a.get("n_clip_dead_excluded")
-    dead_txt = (
-        ""
-        if not dead
-        else f" ({dead} zero-clip-dead cell(s) were already excluded as solver noise, so these are real abundances.)"
-    )
+    dead = audit["n_clip_dead_excluded"]
+    dead_txt = "" if not dead else f" ({dead} zero-clip-dead cell(s) were excluded as solver noise.)"
     return (
-        "adjoint scope audit REFUSED this state at every sanctioned "
-        "probe step -- the gradient would drop a live process or "
-        "differentiate a defective fixed point. Worst cells: "
-        + ("; ".join(worst) if worst else "(none reported)")
-        + f". Diagnosis: {diag}.{dead_txt} "
+        f"adjoint scope audit REFUSED this state at the run's final time step, {body_dt:.3e} s: it could not certify "
+        f"the gradient (max_rel_defect {audit['max_rel_defect']:.3g}, loss_footprint_defect "
+        f"{audit['loss_footprint_defect']:.3g}). Do not relax this gate to get past it. "
+        "Largest defects: " + ("; ".join(worst) if worst else "(none reported)") + f".{dead_txt} "
         "The forward model and the Fisher path are unaffected -- this "
-        "gate is specific to the reverse-mode adjoint. Scan: "
-        + json.dumps(audit_trail)
-        + "; findings at the last step: "
-        + json.dumps(errors or findings)
+        "gate is specific to the reverse-mode adjoint. Findings: " + json.dumps(errors)
     )
 
 
-def _audit_scope(c: _Converged) -> tuple:
-    """Audit the scope at the sanctioned probe steps, refusing if none passes; return (audit, step, scan, findings)."""
-    # Scope audit FIRST: refuse on errors
-    # Near-zero trace cells OSCILLATE under small probe steps, so scan the
-    # upstream-sanctioned candidate steps and use the first body_dt whose
-    # audit passes -- for BOTH the audit and the gradient solves; if none
-    # passes, refuse. The scan trail is cached.
-    audit, body_dt, audit_trail = None, None, []
-    for dt in sorted(c.ssg.BODY_MAP_DT_CANDIDATES):
-        c.log(f"[adj] PROG 0.35 adjoint scope audit (body_dt {dt:.0e})")
-        a = c.ssg.audit_adjoint_scope(
-            c.y_star,
-            c.k_arr,
-            c.atm_step,
-            c.net,
-            cfg=c.integ.config,
-            final_state=c.final,
-            loss_fn=c.loss_fn,
-            photo_recompute_k=c.recompute_k,
-            body_terms=c.body_terms,
-            body_dt=dt,
-            print_report=False,
-        )
-        audit_trail.append(
-            dict(
-                body_dt=dt,
-                ok=bool(a["ok"]),
-                max_rel_defect=float(a["max_rel_defect"]),
-                loss_footprint_defect=float(a["loss_footprint_defect"]),
-            )
-        )
-        c.log(
-            f"[adj] audit at body_dt {dt:.0e}: ok={a['ok']}, "
-            f"max_rel_defect {a['max_rel_defect']:.3g}, "
-            f"loss_footprint {a['loss_footprint_defect']:.3g}"
-        )
-        if a["ok"]:
-            audit, body_dt = a, float(dt)
-            break
-    findings = a["findings"]
-    if audit is None:
-        raise RuntimeError(_audit_refusal(a, audit_trail, findings))
+def _audit_scope(c: _Converged) -> tuple[dict, float]:
+    """Audit the scope at the run's final time step, refusing if it fails; return (audit, step in s)."""
+    # The steady state depends on the time step, so the audit and the gradient solves both take the run's own final
+    # one (vulcan3 docs/method.md, "Reverse-mode sensitivities").
+    body_dt = float(c.final.dt)
+    c.log(f"[adj] PROG 0.35 adjoint scope audit (body_dt {body_dt:.3e} s)")
+    audit = c.ssg.audit_adjoint_scope(
+        c.y_star,
+        c.k_arr,
+        c.atm_step,
+        c.net,
+        cfg=c.integ.config,
+        final_state=c.final,
+        loss_fn=c.loss_fn,
+        photo_recompute_k=c.recompute_k,
+        body_terms=c.body_terms,
+        body_dt=body_dt,
+        print_report=False,
+    )
     c.log(
-        f"[adj] audit ok at body_dt {body_dt:.0e}: max_rel_defect "
-        f"{audit['max_rel_defect']:.3g}, loss_footprint_defect "
-        f"{audit['loss_footprint_defect']:.3g}"
+        f"[adj] audit ok={audit['ok']}: max_rel_defect {audit['max_rel_defect']:.3g}, "
+        f"loss_footprint_defect {audit['loss_footprint_defect']:.3g}"
     )
-    return audit, body_dt, audit_trail, findings
+    if not audit["ok"]:
+        raise RuntimeError(_audit_refusal(audit, body_dt))
+    return audit, body_dt
 
 
 def _temperature_sensitivity(c: _Converged, cp: dict, network: Any, sens_kwargs: dict) -> tuple:
@@ -409,7 +364,7 @@ def run_adjoint(params: dict, species: str, log: Log = print) -> Path:
     atm_step, body_terms = ssg.make_body_terms(integ, final, atm_T)
     recompute_k = ssg.make_photo_recompute_k(integ.photo_static, final) if cp["use_photo"] else None
     converged = _Converged(ssg, y_star, k_arr, atm_step, net, integ, final, loss_fn, recompute_k, body_terms, log)
-    audit, body_dt, audit_trail, findings = _audit_scope(converged)
+    audit, body_dt = _audit_scope(converged)
 
     sens_kwargs = dict(
         compo_array=compo_j, dz=dz_j, body_dt=body_dt, photo_recompute_k=recompute_k, body_terms=body_terms
@@ -450,9 +405,8 @@ def run_adjoint(params: dict, species: str, log: Log = print) -> Path:
             audit_max_rel_defect=np.float64(audit["max_rel_defect"]),
             audit_loss_footprint_defect=np.float64(audit["loss_footprint_defect"]),
             # JSON payloads take the auto-sized U dtype; a fixed width truncates silently
-            audit_findings_json=np.array(json.dumps(findings)),
+            audit_findings_json=np.array(json.dumps(audit["findings"])),
             body_dt=np.float64(body_dt),
-            audit_trail_json=np.array(json.dumps(audit_trail)),
             dLdT=dLdT_np,
             p_bar=p_bar,
             rebuild_consistency=np.float64(rc_worst),
