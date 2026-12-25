@@ -15,10 +15,9 @@ names the code state it was measured on.
   rest as generated; installed `--no-deps` in a fresh env on daw it imports the stack, and its `pip check`
   findings name no jax, numpy or scipy pin [M]). The root env has drifted from the lock (30 other pins differ and
   10 are absent, huggingface_hub and pooch among them), so `make_app_lock.py` cannot regenerate it there.
-  The running Space is still v66 (Space commit 045e4f8, vulcan3 5cf7093, vulcan-forward afa6f98), so it mixes gases
-  with the biased rule until the next deploy: stage RUNNING on that commit, the build
-  log's three BUILD_INFO lines name the pinned commits, and `/_stcore/health` answers ok [M]. All 71 files the boot
-  markers name were on the dataset repo at the deploy [M].
+  The running Space is v67 on these pins (Space commit 1bfe98a, tool d339aa4): stage RUNNING on that commit, the build
+  log's three BUILD_INFO lines name the pinned commits, and `/_stcore/health` answers ok [M]. To roll back to v66,
+  upload the Space files of Space commit 045e4f8 again.
 - Cache versions: `model_defs._VERSION` 67, `noise.WORKER_VERSION` 12,
   `adjoint_diag._ADJ_VERSION` 4, `picaso_engine.WORKER_VERSION` 4. Default keys:
   transmission `48c1ec026ea3a7e7` (test-pinned), emission `ebe629c6b7469ece`.
@@ -40,9 +39,9 @@ names the code state it was measured on.
   With the two emission closures as neighbours one worker ran both for over 90 min, near the 100 min cap, so
   they sit apart in `test_closure.py`. Alone, on one core: cadence-1 emission 2514 s.
 - Space, at the last Hub API read: `imalsky/jwst-transit-authority` RUNNING on cpu-basic
-  (2 vCPU / 16 GB), sleep 48 h. On the v66 deploy the cold default transmission run and the cold default
-  emission run both finish in the browser [M]; the transmission result reads PRISM 3.0, G395H 4.8, MIRI LRS 3.4 sigma
-  and log10(C/O) -0.279 +/- 0.025, as on daw. The other two live checks (configuration export and reload, the
+  (2 vCPU / 16 GB), sleep 48 h. On the v67 deploy the boot solved the default transmission run in 518 s, and the browser
+  run then reads PRISM 3.2, G395H 5.2, MIRI LRS 3.4 sigma and log10(C/O) -0.286 +/- 0.028, as on daw [M]. The default
+  emission run last ran there on the v66 deploy. The other two live checks (configuration export and reload, the
   out-of-range metallicity refusal with its alert mail) last ran on the 0.67.0 deploy. A page left idle drops its
   session and the run it was showing.
 - daw environment: the root uv env `VULCAN_Project/.venv` also carries pandeia.engine
@@ -796,9 +795,9 @@ Standing maintainer decisions; the measurements sit in the section named.
   `rstar_rsun` or `star_teff` on a registry planet moves it in `canonical_params` and in the sidebar, because a
   registry value silently ignored an edited system. Unedited, every registry default and cache key is unchanged
   (eight cases, four planets in both modes [M]), so `_VERSION` did not move: a payload carries its T_irr. A side
-  effect, not part of the decision: the sidebar's untouched T_irr on a registry planet now also follows the
-  transit-eclipse switch (WASP-39 b 1620 to 1940 K [M]), as a custom planet's did; a typed or loaded value is never
-  moved (same section).
+  effect: the sidebar's untouched T_irr on a registry planet now also follows the transit-eclipse switch (WASP-39 b
+  1620 to 1940 K [M]), as a custom planet's did; a typed or loaded value is never moved (same section). The maintainer
+  decided to keep it; the new value is the API's default for that mode.
 - The maintainer decided: a tabulated Kzz column (`kzz_mode='file'`) takes `KZZ_CONST_RANGE`, the constant-Kzz range,
   on every row of the table and before `kzz_x`, refused naming the row, its pressure and the value
   (`param_checks.check_kzz`), because an out-of-range column otherwise spends the solver budget before the certificate
