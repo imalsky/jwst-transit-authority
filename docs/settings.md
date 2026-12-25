@@ -172,9 +172,14 @@ These settings do not enter the model cache key. They are the arguments of `dete
 | `marginalize` | Marginalize over the other free parameters. | | bool | True |
 | `do_fisher` | Also compute constraints under a detect goal. | | bool | True |
 | `fisher_params`, `jac_method` | As in the table above. | | | `lnZ`, `dlnCO` preselected |
+| `prior_widths` | Full width of a prior range on every free parameter, by name; empty for no priors. | dex (`lnZ`, `dlnCO` in log10(C/O), `lnKzz`, opacities), K, none (`alpha_cloud`) | 10 to 3000 K for `Tirr` and `Tint`, else 0.1 to 20 | empty |
 
 `target_prec` defaults: `lnZ` 0.10 dex, `dlnCO` 0.10, `lnKzz` 0.30 dex, `Tirr` and `Tint` 50 K, `log_kappa`,
 `log_gamma` and `log_kappa_cloud` 0.30 dex, `alpha_cloud` 0.50.
+
+When the prior ranges are switched on, each width starts at the widest range the tool accepts for that parameter
+(`model_defs.PRIOR_WIDTH_DEFAULT`; one network or engine may accept less): `lnZ` 3 dex, `dlnCO` 2 dex, `lnKzz` 6 dex,
+`Tirr` 1700 K, `Tint` 660 K, `log_kappa` 4 dex, `log_gamma` 2.3 dex, `log_kappa_cloud` 9 dex, `alpha_cloud` 4.
 
 ### Observation
 

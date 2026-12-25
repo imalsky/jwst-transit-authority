@@ -109,7 +109,12 @@ def combo_records(view: RunView) -> ComboRecords:
             try:
                 combo_recs.append(
                     posteriors.combo_forecast(
-                        str(_c["name"]), list(_c["modes"]), results_by_mode, view.fisher_names, co_eval=view.co_eval
+                        str(_c["name"]),
+                        list(_c["modes"]),
+                        results_by_mode,
+                        view.fisher_names,
+                        co_eval=view.co_eval,
+                        prior_sigma=view.prior_sigma,
                     )
                 )
             except ValueError as _e:
@@ -206,6 +211,9 @@ def _constraint_rows(view: RunView, combos: ComboRecords, mode_notes: dict) -> t
     # side by side -- both read off the SAME nuisance-augmented Fisher matrix
     marg_col = f"marginalized at {view.tsig:g}σ"
     cond_col = f"conditional at {view.tsig:g}σ (others fixed)"
+    # with priors, a column of the prior alone, so a width that only repeats its prior shows
+    prior_col = f"prior alone at {view.tsig:g}σ"
+    prior_cells = {n: {prior_col: _cell(width_in_row_units(n, s))} for n, s in view.prior_sigma.items()}
 
     def _param_rows(mode_label: str, sig: dict, cond: dict, note: str = "") -> list:
         # the mode's risk notes ride on its first row only
@@ -215,6 +223,7 @@ def _constraint_rows(view: RunView, combos: ComboRecords, mode_notes: dict) -> t
                 "parameter": _row_label(n),
                 marg_col: _cell(width_in_row_units(n, sig[n]), row_center[n]),
                 cond_col: _cell(width_in_row_units(n, cond[n]), row_center[n]),
+                **prior_cells.get(n, {}),
                 "notes": note if i == 0 else "",
             }
             for i, n in enumerate(view.fisher_names)
@@ -231,12 +240,13 @@ def _constraint_rows(view: RunView, combos: ComboRecords, mode_notes: dict) -> t
                     "parameter": "(saturated, excluded)",
                     marg_col: "",
                     cond_col: "",
+                    **({prior_col: ""} if view.prior_sigma else {}),
                     "notes": mode_notes.get(r["mode_key"], ""),
                 }
             )
             continue
         cond: dict = {}
-        sig = fisher_mod.mode_forecast(r, view.fisher_names, conditional=cond)
+        sig = fisher_mod.mode_forecast(r, view.fisher_names, conditional=cond, prior_sigma=view.prior_sigma)
         frows.extend(_param_rows(r["label"], sig, cond, note=mode_notes.get(r["mode_key"], "")))
     # the all-usable row, then each named combination under the user's own
     # name, unprefixed: the same combined_forecast over its usable modes
@@ -244,7 +254,7 @@ def _constraint_rows(view: RunView, combos: ComboRecords, mode_notes: dict) -> t
     comb_rows += [(str(rec["name"]), [combos.by_mode[k] for k in rec["usable_modes"]]) for rec in combos.recs]
     for lbl, rl in comb_rows:
         cond = {}
-        sig = fisher_mod.combined_forecast(rl, view.fisher_names, conditional=cond)
+        sig = fisher_mod.combined_forecast(rl, view.fisher_names, conditional=cond, prior_sigma=view.prior_sigma)
         frows.extend(_param_rows(lbl, sig, cond))
     # Custom combinations FIRST: they are what the user built, so they
     # lead the table. Order within each group is preserved.
@@ -443,7 +453,7 @@ def forecast_panels(view: RunView, combos: ComboRecords, mock: dict | None, post
     centers = {p: centers_all[p] for p in curve_params}
     recs_by_src = {
         lbl: posteriors.marginalized_posteriors(
-            rl, view.fisher_names, centers, params=curve_params, co_eval=view.co_eval
+            rl, view.fisher_names, centers, params=curve_params, co_eval=view.co_eval, prior_sigma=view.prior_sigma
         )
         for lbl, rl in sources.items()
     }
@@ -453,7 +463,9 @@ def forecast_panels(view: RunView, combos: ComboRecords, mock: dict | None, post
     if mock is not None and post_sel:
         # linearized single-realization recovery on the same stacked system as the forecast
         for lbl in labels:
-            mock_rec[lbl] = posteriors.mock_recovery(sources[lbl], view.fisher_names, mock, co_eval=view.co_eval)
+            mock_rec[lbl] = posteriors.mock_recovery(
+                sources[lbl], view.fisher_names, mock, co_eval=view.co_eval, prior_sigma=view.prior_sigma
+            )
     for p in post_sel:
         curves = _panel_curves(p, labels, recs_by_src, mock_rec, lambda lbl: _series_color(view, combos, lbl))
         # A fit to the jitter draw is not a forecast: its center moves with the realization. The y axis says which.

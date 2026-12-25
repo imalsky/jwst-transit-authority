@@ -337,6 +337,30 @@ def test_mock_recovery_zero_mean_fisher_covariance_and_labels():
     assert rec["units"]["dlnCO"] == "C/O ratio"
 
 
+def test_every_forecast_and_the_mock_recovery_take_the_same_priors():
+    """Curves, combinations and the recovery read the table's system, priors included. A recovery with priors solves
+    (F + P) x = J W n, with the priors centred on the input."""
+    k1, k2 = _registry_keys(2)
+    rs = [_mode_result(11, k1), _mode_result(12, k2)]
+    prior = {"lnZ": 1e-4, "dlnCO": 2e-4}
+    sig = fisher.combined_forecast(rs, FREE, prior_sigma=prior)
+    assert all(sig[n] < min(prior[n], fisher.combined_forecast(rs, FREE)[n]) for n in FREE)
+    curves = posteriors.marginalized_posteriors(rs, FREE, CENTERS, co_eval=CO, prior_sigma=prior)
+    assert curves["sigma_marginalized"] == pytest.approx(sig, rel=1e-12)
+    combo = posteriors.combo_forecast("both", [k1, k2], {k1: rs[0], k2: rs[1]}, FREE, co_eval=CO, prior_sigma=prior)
+    assert combo["sigma_marginalized_display"]["lnZ"] == pytest.approx(sig["lnZ"] / np.log(10.0), rel=1e-12)
+
+    real = posteriors.mock_realization(rs, seed=3)
+    n_tot, system = fisher._combined_system(rs, len(FREE))
+    F = np.diag([prior["lnZ"] ** -2, prior["dlnCO"] ** -2, *np.zeros(n_tot - 2)])
+    b = np.zeros(n_tot)
+    for Jg, r in system:
+        F += (Jg / r["sigma"] ** 2) @ Jg.T
+        b += Jg @ (real["modes"][r["mode_key"]]["noise"] / r["sigma"] ** 2)
+    rec = posteriors.mock_recovery(rs, FREE, real, co_eval=CO, prior_sigma=prior)
+    assert [rec["delta"][n] for n in FREE] == pytest.approx(np.linalg.solve(F, b)[:2], rel=1e-8)
+
+
 def test_mock_center_co_refuses_an_off_scale_draw():
     """The C/O draw recenters MULTIPLICATIVELY while the drawn width stays
     the forecast width, which is linearized at the INPUT C/O. On a weakly

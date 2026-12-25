@@ -72,6 +72,15 @@ np.linalg.inv returns misleading finite numbers on ill-conditioned matrices,
 so it is never used. Forecast sigmas are local Cramer-Rao lower bounds under
 the quoted noise model -- best cases, not posterior widths (Vallisneri 2008).
 
+Priors are optional and off by default. With them, each free parameter gets a uniform range of full width W, which
+enters as a Gaussian of the same standard deviation centred on the input model (`uniform_prior_sigma`), which adds
+12 / W^2 to F_ii. lnR0 and the offsets stay free. The widths are then those of a Gaussian approximation to the
+posterior, not Cramer-Rao bounds. `_invert_with_priors` marginalizes the nuisances first and inverts in units of the
+prior, where no direction is null, so a parameter the data say nothing about returns its prior; the constraint table
+adds a column of the prior alone to show it. Every surface of a run (table, curves, combinations, mock recovery,
+verdict, transit scan) takes the same priors. A caveat on the page and in the CSV files names the ranges, and the figure
+downloads say that priors are on. In the transit scan the priors stay fixed while the data grow with N.
+
 ## `posteriors`
 
 Marginalized Fisher-Gaussian forecast densities + named mode combos.

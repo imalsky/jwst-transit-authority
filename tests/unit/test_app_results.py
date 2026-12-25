@@ -328,6 +328,76 @@ def test_combo_builder_fisher_table_naming_and_reset():
     assert "_combo_note" not in at.session_state
 
 
+def test_prior_ranges_reach_the_verdict_the_table_and_the_labels():
+    """No mode sees metallicity here, so without priors the page says so; with them every surface quotes the prior's
+    own width, beside a column that shows it is the prior's, and the page and the downloads name the ranges."""
+
+    def page(prior_widths):
+        out, meta = synthetic_out(with_jac=True)
+        for r in out["results"]:
+            r["jac_bins"][0] = 0.0
+            r.update(var_phot=r["sigma"] ** 2, n_transits_eval=1)
+        meta.update(goal="constrain", goal_param="lnZ", target_prec=0.1, prior_widths=prior_widths)
+        at = run_with_result(out, meta)
+        assert not at.exception, at.exception
+        return at, " ".join(w.value for w in at.warning)
+
+    at, said = page({})
+    assert "unconstrained" in said and "prior range" not in said
+
+    at, said = page({"lnZ": 2.0, "dlnCO": 1.0})
+    half_width = 3.0 * 2.0 / np.sqrt(12.0)  # dex, at 3 sigma
+    assert f"±{half_width:.3g} dex" in said and "(scan limit)" in said
+    assert "Metallicity 2 dex, C/O ratio 1 dex" in said
+    df = next(t.value for t in at.table if "parameter" in getattr(t.value, "columns", []))
+    row = df[df["parameter"].str.startswith("[M/H]")].iloc[0]
+    assert row["prior alone at 3σ"] == "±1.7" and row["marginalized at 3σ"].endswith("± 1.7")
+
+
+def test_every_forecast_on_the_page_gets_the_priors_of_its_run(monkeypatch):
+    """Verdict, table, combinations, legend, curves and mock recovery: a call that drops the priors would put two
+    different widths for one parameter on one page."""
+    from jwst_tool import fisher, posteriors
+
+    seen = {}
+
+    def spy(module, name):
+        real = getattr(module, name)
+
+        def wrapped(*args, **kw):
+            seen.setdefault(name, []).append(kw.get("prior_sigma"))
+            return real(*args, **kw)
+
+        monkeypatch.setattr(module, name, wrapped)
+
+    for name in ("mode_forecast", "combined_forecast"):
+        spy(fisher, name)
+    for name in ("marginalized_posteriors", "combo_forecast", "mock_recovery"):
+        spy(posteriors, name)
+    out, meta = synthetic_out(with_jac=True)
+    widths = {"lnZ": 2.0, "dlnCO": 1.0}
+    meta.update(goal="constrain", goal_param="lnZ", target_prec=100.0, prior_widths=widths)
+    at = run_with_result(out, meta, n0_combos=[dict(name="pair", modes=["nirspec_g395h", "nirspec_prism"])])
+    assert not at.exception, at.exception
+    assert len(seen) == 5
+    want = fisher.uniform_prior_sigma(widths)
+    assert all(prior == want for calls in seen.values() for prior in calls), seen
+
+
+def test_the_prior_switch_is_off_until_ticked_and_starts_from_the_tool_ranges():
+    from jwst_tool import model_defs, share_config
+
+    at = run_app()
+    assert at.checkbox(key="n0_priors").value is False
+    assert not [w for w in at.number_input if "_pw_" in w.key]
+    at.checkbox(key="n0_priors").check().run()
+    assert not at.exception, at.exception
+    assert {n: at.number_input(key=f"n0_pw_{n}").value for n in ("lnZ", "dlnCO")} == {"lnZ": 3.0, "dlnCO": 2.0}
+    for name, width in model_defs.PRIOR_WIDTH_DEFAULT.items():
+        lo, hi = share_config.WIDGET_RANGES["pw_K" if name in ("Tirr", "Tint") else "pw"]
+        assert lo <= width <= hi, name
+
+
 def test_emission_mode_archive_fill_skips_transit_duration():
     """The archive duration is the PRIMARY-TRANSIT duration; in emission
     mode the fill leaves the event-duration widget alone, silently.

@@ -174,7 +174,15 @@ combine by summing their Fisher matrices (`fisher.combined_forecast`). The margi
 $\sqrt{(F^{-1})_{ii}}$, computed rank-aware (`fisher._marg_sigmas`). $F$ is whitened to unit diagonal, an
 eigendirection below `fisher.REL_EIG_TOL` of the largest is null, and a parameter loaded on a null direction reads
 unconstrained. The widths are local Cramér-Rao bounds under the quoted noise: best cases, not posterior widths
-(Vallisneri 2008). No published source is recorded for the whitened rank test. Detail:
+(Vallisneri 2008). No published source is recorded for the whitened rank test.
+
+A run may give each free parameter a prior range of full width $W_i$ (off by default). It enters as a Gaussian of the
+uniform distribution's variance,
+
+$$F_{ii} \rightarrow F_{ii} + \frac{12}{W_i^2}$$
+
+(`fisher.uniform_prior_sigma`), inverted without a null-direction cutoff (`fisher._invert_with_priors`). The widths are
+then those of a Gaussian approximation to the posterior, not Cramér-Rao bounds. Detail:
 [forecast_statistics.md](forecast_statistics.md), section `fisher`.
 
 ### The C/O curve

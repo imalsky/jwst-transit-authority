@@ -80,6 +80,9 @@ WIDGET_RANGES: dict[str, tuple[Any, ...]] = {
     "infl": (1.0, 3.0, model_defs.NOISE_INFLATION_DEFAULT),
     "tgt_K": (5.0, 500.0),
     "tgt": (0.01, 3.0),
+    # full width of a parameter's prior range; the default is model_defs.PRIOR_WIDTH_DEFAULT
+    "pw_K": (10.0, 3000.0),
+    "pw": (0.1, 20.0),
 }
 
 
@@ -99,6 +102,7 @@ def _check_widget_ranges(state: dict, key: KeyFn, pk: KeyFn) -> None:
         checks[key(f"ngroup_{m}")] = (f"groups for {m}", (ins.MODES[m]["ngroup_min"], ins.MODES[m]["ngroup_max"]))
     for p, unit in fisher.PARAM_UNITS.items():
         checks[key(f"tgt_{p}")] = (f"target uncertainty for {p}", WIDGET_RANGES["tgt_K" if unit == "K" else "tgt"])
+        checks[key(f"pw_{p}")] = (f"prior width for {p}", WIDGET_RANGES["pw_K" if unit == "K" else "pw"])
     bad = []
     for k, (name, (lo, hi, *_)) in checks.items():
         if k in state and not lo <= float(state[k]) <= hi:
@@ -276,6 +280,18 @@ def _restore_goal(state: dict, cp: dict, goal: dict, key: KeyFn, tp_mode: str, c
     state[key("goal")] = selected_goal
     if goal.get("target_sig") is not None:
         state[key("tsig")] = float(goal["target_sig"])
+    # a file saved before the option existed has no widths, and none means no priors
+    widths = goal.get("prior_widths") or {}
+    if selected_goal == "detect":
+        fitted = fisher if goal.get("do_fisher", bool(fisher)) else []
+    else:
+        param = str(goal.get("goal_param"))
+        fitted = [*fisher, param] if goal["marginalize"] else [param]
+    if widths and set(widths) != set(fitted):
+        raise ValueError(f"prior_widths {sorted(widths)} must name exactly the parameters this goal fits: {fitted}")
+    state[key("priors")] = bool(widths)
+    for name, width in widths.items():
+        state[key(f"pw_{name}")] = _numeric(f"prior width for {name}", width)
     method = str(goal.get("jac_method", cp["jac_method"]))
     # PICASO is FD-only on its own widget: writing "fd" here would overwrite
     # the stored VULCAN choice

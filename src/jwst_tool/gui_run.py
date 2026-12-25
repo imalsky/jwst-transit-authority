@@ -373,6 +373,7 @@ def _run_records(t: Target, g: Goal, o: Observation) -> tuple[dict, dict, dict]:
         marginalize=bool(g.marginalize),
         do_fisher=bool(g.do_fisher),
         fisher_params=list(g.fisher_params),
+        prior_widths={n: float(w) for n, w in g.prior_widths.items()},
         jac_method=g.jac_method,
     )
     obs_meta = dict(
@@ -731,6 +732,7 @@ def handle_run_click(req: RunRequest, t: Target, a: Atmosphere, g: Goal, o: Obse
             goal_param=g.goal_param,
             target_prec=g.target_prec,
             target_sig=g.target_sig,
+            prior_widths=req.goal_meta["prior_widths"],
             n_transits=o.n_transits,
             r_bin=o.r_bin,
             planet=req.planet_label,

@@ -154,6 +154,8 @@ PARAM_UNITS = {
     "log_kappa_cloud": "dex",
     "alpha_cloud": "",
 }
+# A prior's width is given in the coordinate the parameter is fitted in, so C/O takes dex of log10(C/O).
+PRIOR_UNITS = PARAM_UNITS | {"dlnCO": "dex"}
 PARAM_LABELS = {
     "lnZ": "Metallicity",
     "dlnCO": "C/O ratio",
@@ -165,6 +167,37 @@ PARAM_LABELS = {
     "log_kappa_cloud": "Cloud deck log κ (at 3.5 um)",
     "alpha_cloud": "Cloud deck slope α",
 }
+
+
+def uniform_prior_sigma(widths: dict[str, float]) -> dict[str, float]:
+    """Return the internal-unit sigma of a uniform prior on each parameter: its full width over sqrt(12).
+
+    Parameters
+    ----------
+    widths : dict
+        Full width of the prior range per parameter: dex of log10 for lnZ, dlnCO and lnKzz, else the parameter's own
+        unit.
+
+    Returns
+    -------
+    dict
+        The standard deviation of the same uniform distribution, internal units.
+
+    Raises
+    ------
+    ValueError
+        An unknown parameter, or a width that is not finite and above 0.
+    """
+    unknown = sorted(set(widths) - set(PARAM_UNITS))
+    if unknown:
+        raise ValueError(f"prior widths name unknown parameters {unknown}; choose from {sorted(PARAM_UNITS)}")
+    out = {}
+    for name, width in widths.items():
+        if not (np.isfinite(width) and width > 0.0):
+            raise ValueError(f"the prior width of {name} must be finite and above 0, got {width!r}")
+        to_internal = _LN10 if name in ("lnZ", "dlnCO", "lnKzz") else 1.0
+        out[name] = float(width) * to_internal / np.sqrt(12.0)
+    return out
 
 
 def param_axis(name: str) -> str:
@@ -243,8 +276,43 @@ def _fisher(Jn: np.ndarray, result: dict) -> np.ndarray:
     return (Jn / s[None, :] ** 2) @ Jn.T
 
 
+def _prior_vector(prior_sigma: dict[str, float], free_names: list[str]) -> np.ndarray:
+    """Return the prior sigmas in free_names order; every free parameter needs one, and nothing else may have one."""
+    if set(prior_sigma) != set(free_names):
+        raise ValueError(
+            f"priors are on {sorted(prior_sigma)}; they must name every free parameter {sorted(free_names)}"
+        )
+    sd = np.array([float(prior_sigma[n]) for n in free_names])
+    if not np.all(np.isfinite(sd) & (sd > 0.0)):
+        raise ValueError(f"every prior sigma must be finite and above 0, got {prior_sigma}")
+    return sd
+
+
+def _invert_with_priors(F: np.ndarray, sd: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Return the free parameters' covariance under priors ``sd``, and the nuisance projector ``onto`` = F_fn F_nn^+.
+
+    With S = F_ff - onto F_nf the data's information on the free parameters and D = diag(sd), the covariance is
+    D (1 + D S D)^-1 D. Every eigenvalue of 1 + D S D is at least 1, so nothing is dropped as null: a direction the
+    data do not see keeps its prior however precise the rest of the data. Adding 1 / sd^2 to F and inverting it by
+    _marg_sigmas loses such a direction below REL_EIG_TOL.
+    """
+    n_f = sd.size
+    _, d, nz, w, V, good = _whitened_eig(F[n_f:, n_f:])
+    root = np.zeros((nz.size, int(good.sum())))
+    root[nz] = V[:, good] / np.sqrt(w[good]) / d[nz][:, None]
+    onto = F[:n_f, n_f:] @ root @ root.T
+    scaled = sd[:, None] * (F[:n_f, :n_f] - onto @ F[n_f:, :n_f]) * sd
+    lam, U = np.linalg.eigh(0.5 * (scaled + scaled.T))
+    half = sd[:, None] * U / np.sqrt(1.0 + np.clip(lam, 0.0, None))
+    return half @ half.T, onto
+
+
 def mode_forecast(
-    result: dict, free_names: list[str], diag: dict | None = None, conditional: dict | None = None
+    result: dict,
+    free_names: list[str],
+    diag: dict | None = None,
+    conditional: dict | None = None,
+    prior_sigma: dict[str, float] | None = None,
 ) -> dict:
     """Return one mode's marginalized sigmas: combined_forecast of that mode alone.
 
@@ -259,13 +327,16 @@ def mode_forecast(
         Receives rank, dimension, condition number and whitened eigenvalues (_marg_sigmas).
     conditional : dict or None
         Receives the conditional sigmas (others fixed) from the same Fisher matrix.
+    prior_sigma : dict or None
+        Gaussian prior sigma of every free parameter, internal units (uniform_prior_sigma); lnR0 and the offsets stay
+        free. None or empty: no priors. ``diag`` describes the data alone.
 
     Returns
     -------
     dict
         Marginalized sigma per free parameter, internal units; inf on a null direction.
     """
-    return combined_forecast([result], free_names, diag=diag, conditional=conditional)
+    return combined_forecast([result], free_names, diag=diag, conditional=conditional, prior_sigma=prior_sigma)
 
 
 def _combined_system(results: list[dict], n_f: int) -> tuple[int, list]:
@@ -301,7 +372,11 @@ def _combined_system(results: list[dict], n_f: int) -> tuple[int, list]:
 
 
 def combined_forecast(
-    results: list[dict], free_names: list[str], diag: dict | None = None, conditional: dict | None = None
+    results: list[dict],
+    free_names: list[str],
+    diag: dict | None = None,
+    conditional: dict | None = None,
+    prior_sigma: dict[str, float] | None = None,
 ) -> dict:
     """Return the marginalized sigmas of all modes fitted jointly.
 
@@ -319,6 +394,9 @@ def combined_forecast(
         Receives rank, dimension, condition number and whitened eigenvalues (_marg_sigmas).
     conditional : dict or None
         Receives the conditional sigmas (others fixed) from the same Fisher matrix.
+    prior_sigma : dict or None
+        Gaussian prior sigma of every free parameter, internal units (uniform_prior_sigma); lnR0 and the offsets stay
+        free. None or empty: no priors. ``diag`` describes the data alone.
 
     Returns
     -------
@@ -330,14 +408,23 @@ def combined_forecast(
     F = np.zeros((n_tot, n_tot))
     for Jg, r in system:
         F += _fisher(Jg, r)
+    sig, cond = _marg_sigmas(F, n_f, diag=diag), _conditional_sigmas(F, n_f)
+    if prior_sigma:
+        sd = _prior_vector(prior_sigma, free_names)
+        cov, _ = _invert_with_priors(F, sd)
+        sig, cond = np.sqrt(np.diag(cov)), 1.0 / np.sqrt(cond**-2.0 + sd**-2.0)
     if conditional is not None:
-        conditional.update(dict(zip(free_names, _conditional_sigmas(F, n_f), strict=True)))
-    sig = _marg_sigmas(F, n_f, diag=diag)
+        conditional.update(dict(zip(free_names, cond, strict=True)))
     return dict(zip(free_names, sig, strict=True))
 
 
 def transits_to_target(
-    result: dict, free_names: list[str], gp: str, target_display: float, co_eval: float | None = None
+    result: dict,
+    free_names: list[str],
+    gp: str,
+    target_display: float,
+    co_eval: float | None = None,
+    prior_sigma: dict[str, float] | None = None,
 ) -> dict:
     """Return the smallest transit count at which the display-unit forecast on ``gp`` reaches ``target_display``.
 
@@ -349,8 +436,9 @@ def transits_to_target(
     noise), so a target below sig_inf then short-circuits to unreachable.
     With no floor set anywhere sig_inf is 0.0, or inf when ``gp`` is a null
     direction of the Fisher matrix (unconstrained at every N); with a mixed
-    floor (some bins at 0 ppm) it is nan and only the N_TRANSITS_CAP scan
-    decides.
+    floor (some bins at 0 ppm), or no floor and only a prior holding ``gp``, it
+    is nan and only the N_TRANSITS_CAP scan decides. ``prior_sigma`` is
+    combined_forecast's: the priors stay fixed while the data grow with N.
     Unreachable without a positive finite sig_inf means the target needs
     more than N_TRANSITS_CAP transits.
     """
@@ -359,7 +447,7 @@ def transits_to_target(
     def _sig_with(sigma: np.ndarray) -> float:
         r2 = dict(result)
         r2["sigma"] = sigma
-        return display_sigma(gp, mode_forecast(r2, free_names)[gp], co_eval=co_eval)
+        return display_sigma(gp, mode_forecast(r2, free_names, prior_sigma=prior_sigma)[gp], co_eval=co_eval)
 
     _floor = np.asarray(result["floor"])
     if not _detect.has_floor(result):
@@ -367,7 +455,10 @@ def transits_to_target(
         # unless gp is a null direction, which stays null at every N (inf;
         # the whitened rank decision is invariant under the uniform
         # rescaling of a no-floor sigma_N)
-        sig_inf = 0.0 if np.isfinite(_sig_with(result["sigma"])) else float("inf")
+        if np.isfinite(mode_forecast(result, free_names)[gp]):
+            sig_inf = 0.0
+        else:
+            sig_inf = float("nan") if np.isfinite(_sig_with(result["sigma"])) else float("inf")
     elif np.all(_floor > 0.0):
         sig_inf = _sig_with(_floor)
         if not np.isfinite(sig_inf):

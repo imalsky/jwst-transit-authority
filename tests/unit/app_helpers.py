@@ -100,6 +100,7 @@ def synthetic_out(science_mode="transmission", saturated=False, sigma_detect=0.0
         goal_param=None,
         target_prec=None,
         target_sig=3.0,
+        prior_widths={},
         n_transits=n_transits,
         r_bin=100,
         planet="WASP-39 b",

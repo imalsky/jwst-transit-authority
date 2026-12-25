@@ -193,13 +193,14 @@ def marginalized_posteriors(
     centers: dict,
     params: list[str] | None = None,
     co_eval: float | None = None,
+    prior_sigma: dict[str, float] | None = None,
 ) -> dict:
     """1D marginalized Fisher-Gaussian forecast densities for chosen parameters.
 
     ``results`` is one mode result dict or a list treated as a combination, through ``fisher.combined_forecast``.
     ``centers`` maps every requested parameter to its finite input value in DISPLAY units. ``co_eval`` is the
-    atmosphere's C/O, required when dlnCO is requested. Returned record: docs/forecast_statistics.md, section
-    `posteriors`.
+    atmosphere's C/O, required when dlnCO is requested. ``prior_sigma`` is ``fisher.combined_forecast``'s. Returned
+    record: docs/forecast_statistics.md, section `posteriors`.
     """
     rlist = [results] if isinstance(results, dict) else list(results)
     if not rlist:
@@ -221,7 +222,7 @@ def marginalized_posteriors(
             raise ValueError(f"marginalized_posteriors: centers[{p!r}] must be finite, got {centers[p]!r}")
 
     cond: dict = {}
-    sig = fisher.combined_forecast(rlist, list(free_names), conditional=cond)
+    sig = fisher.combined_forecast(rlist, list(free_names), conditional=cond, prior_sigma=prior_sigma)
 
     out_params = {
         name: _marginal_record(name, float(centers[name]), float(sig[name]), float(cond[name]), co_eval)
@@ -243,7 +244,12 @@ def marginalized_posteriors(
 
 
 def combo_forecast(
-    name: str, mode_keys: list[str], results_by_mode: dict, free_names: list[str], co_eval: float | None = None
+    name: str,
+    mode_keys: list[str],
+    results_by_mode: dict,
+    free_names: list[str],
+    co_eval: float | None = None,
+    prior_sigma: dict[str, float] | None = None,
 ) -> dict:
     """Forecast one named combination of instrument modes.
 
@@ -264,6 +270,8 @@ def combo_forecast(
         The free parameters, in Jacobian row order.
     co_eval : float or None
         The atmosphere's C/O; required when dlnCO is free.
+    prior_sigma : dict or None
+        The priors, as in ``fisher.combined_forecast``.
 
     Returns
     -------
@@ -315,7 +323,7 @@ def combo_forecast(
         _validate_result(r, len(free_names), f"combo {name!r} mode {k!r}")
 
     cond: dict = {}
-    sig = fisher.combined_forecast(rlist, list(free_names), conditional=cond)
+    sig = fisher.combined_forecast(rlist, list(free_names), conditional=cond, prior_sigma=prior_sigma)
     sig_disp = {n: float(fisher.display_sigma(n, float(sig[n]), co_eval=co_eval)) for n in free_names}
     cond_disp = {n: float(fisher.display_sigma(n, float(cond[n]), co_eval=co_eval)) for n in free_names}
 
@@ -364,7 +372,8 @@ MOCK_RECOVERY_LABEL = (
     "the same linearization as the forecast (delta_theta = F^+ J^T "
     "Sigma^-1 n, with the shared lnR0 and per-segment offset nuisances in "
     "the fit). The shift has zero mean and the marginalized Fisher "
-    "covariance over realizations; it is not a retrieval result."
+    "covariance over realizations, or less scatter than that when the run has "
+    "priors, which hold it to the input; it is not a retrieval result."
 )
 
 
@@ -448,7 +457,11 @@ def mock_realization(results: list, seed: int) -> dict:
 
 
 def mock_recovery(
-    results: dict | list[dict], free_names: list[str], realization: dict, co_eval: float | None = None
+    results: dict | list[dict],
+    free_names: list[str],
+    realization: dict,
+    co_eval: float | None = None,
+    prior_sigma: dict[str, float] | None = None,
 ) -> dict:
     """Linearized parameter recovery for ONE mock realization.
 
@@ -457,7 +470,10 @@ def mock_recovery(
     stacked nuisance-augmented system as ``fisher.combined_forecast``
     (shared lnR0 + per-segment offsets jointly fit), so the shifts are
     consistent with the marginalized sigmas: E[delta] = 0 and
-    Cov[delta] = (F^+)_free over realizations (pinned by test).
+    Cov[delta] = (F^+)_free over realizations (pinned by test). With
+    ``prior_sigma`` (``fisher.combined_forecast``'s) the priors are centred on
+    the input model, the shift is the posterior maximum's, and it scatters
+    less than the forecast width.
 
     ``results``: the USABLE (unsaturated) evaluate_mode dicts entering the
     forecast; ``realization``: a ``mock_realization`` record covering every
@@ -497,7 +513,11 @@ def mock_recovery(
         F += fisher._fisher(Jg, r)
         noise = np.asarray(realization["modes"][r["mode_key"]]["noise"], float)
         b += Jg @ (noise / np.asarray(r["sigma"], float) ** 2)
-    delta = fisher._whitened_solve(F, b, n_f)
+    if prior_sigma:
+        cov, onto = fisher._invert_with_priors(F, fisher._prior_vector(prior_sigma, list(free_names)))
+        delta = cov @ (b[:n_f] - onto @ b[n_f:])
+    else:
+        delta = fisher._whitened_solve(F, b, n_f)
 
     out_delta: dict[str, float | None] = {}
     out_disp: dict[str, float | None] = {}

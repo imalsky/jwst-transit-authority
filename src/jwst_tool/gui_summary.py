@@ -64,7 +64,8 @@ def _legend_scores(view: RunView, fig_box: Slot) -> dict:
         for r in view.usable_jac:
             # width_in_row_units, not display_sigma: this number sits on the same page as the
             # constraint table and must be in the same coordinate (dex for C/O).
-            v = view.tsig * width_in_row_units(rk_param, fisher_mod.mode_forecast(r, view.fisher_names)[rk_param])
+            sig = fisher_mod.mode_forecast(r, view.fisher_names, prior_sigma=view.prior_sigma)
+            v = view.tsig * width_in_row_units(rk_param, sig[rk_param])
             if np.isfinite(v):
                 leg_num[r["mode_key"]] = f"±{v:.3g}"
     return leg_num

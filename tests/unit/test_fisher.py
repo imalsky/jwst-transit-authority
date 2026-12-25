@@ -412,3 +412,85 @@ def test_format_co_width_validates_center(center):
     """Center finite and positive; it is NOT required to lie in any band."""
     with pytest.raises(ValueError):
         fisher.format_co_width(center, 0.1)
+
+
+# --- optional priors ----------------------------------------------------------
+
+
+def _orthogonal_result() -> dict:
+    """Two parameters, lnR0 and the offset, all orthogonal: every width is 1/sqrt(F_ii), and F_ii is 8 / sigma^2."""
+    a = np.array([1.0, -1.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0])
+    b = np.array([1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0])
+    ln_r0 = np.array([1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 1.0])
+    return dict(
+        jac_bins=np.vstack([a, b, ln_r0]),
+        sigma=np.full(8, 2.0),
+        var_phot=np.full(8, 4.0),
+        floor=np.zeros(8),
+        n_transits_eval=1,
+        seg=np.zeros(8, int),
+    )
+
+
+def test_a_prior_adds_its_information_to_its_parameter():
+    """1/sigma^2 = F_ii + 1/prior^2, marginalized and conditional, when nothing is degenerate."""
+    r, free = _orthogonal_result(), ["lnZ", "Tirr"]
+    cond: dict = {}
+    sig = fisher.mode_forecast(r, free, conditional=cond, prior_sigma={"lnZ": 0.5, "Tirr": 2.0})
+    assert sig["lnZ"] == pytest.approx((8 / 4 + 1 / 0.25) ** -0.5, rel=1e-12)
+    assert sig["Tirr"] == pytest.approx((8 / 4 + 1 / 4) ** -0.5, rel=1e-12)
+    assert cond == pytest.approx(sig, rel=1e-12)
+    # a very wide prior is no prior
+    wide = fisher.mode_forecast(r, free, prior_sigma=dict.fromkeys(free, 1e6))
+    assert wide == pytest.approx(fisher.mode_forecast(r, free), rel=1e-9)
+    # a parameter the data say nothing about gets its prior back
+    r["jac_bins"][0] = 0.0
+    assert np.isinf(fisher.mode_forecast(r, free)["lnZ"])
+    held = fisher.mode_forecast(r, free, prior_sigma={"lnZ": 0.5, "Tirr": 2.0})
+    assert held["lnZ"] == pytest.approx(0.5, rel=1e-12)
+
+
+def test_priors_match_the_direct_inverse_and_survive_very_precise_data():
+    """On a coupled system the widths are those of inv(F + P). A parameter the radius mimics keeps its prior's width at
+    any noise: a null-direction cutoff on F + P reads it as unconstrained at 0.01 ppm."""
+    rng = np.random.default_rng(4)
+    r = dict(jac_bins=rng.standard_normal((3, 30)), sigma=np.full(30, 1.5), seg=np.repeat([0, 1], 15))
+    prior = {"lnZ": 0.2, "Tirr": 0.4}
+    _, [(Jg, _)] = fisher._combined_system([r], 2)
+    direct = np.linalg.inv(Jg @ Jg.T / 1.5**2 + np.diag([0.2**-2, 0.4**-2, 0, 0, 0]))
+    got = fisher.mode_forecast(r, ["lnZ", "Tirr"], prior_sigma=prior)
+    assert list(got.values()) == pytest.approx(np.sqrt(np.diag(direct))[:2], rel=1e-10)
+    row = 1e-3 * np.array([1.0, -1.0, 1.0, -1.0])
+    for noise in (1e-5, 1e-8, 1e-10):
+        r = dict(jac_bins=np.vstack([row, row]), sigma=np.full(4, noise), seg=np.zeros(4, int))
+        assert fisher.mode_forecast(r, ["lnZ"], prior_sigma={"lnZ": 1.0})["lnZ"] == pytest.approx(1.0, abs=1e-3)
+
+
+def test_the_transit_scan_keeps_the_prior_fixed():
+    """The data's information grows with N and the prior's does not: N = 6 is the first with 2 N + 4 >= 1/0.25^2."""
+    r, free, prior = _orthogonal_result(), ["lnZ", "Tirr"], {"lnZ": 0.5, "Tirr": 0.5}
+    target = 0.25 / np.log(10.0)  # dex
+    got = fisher.transits_to_target(r, free, "lnZ", target, prior_sigma=prior)
+    assert got == dict(n=6, reachable=True, sig_inf=0.0)
+    assert fisher.transits_to_target(r, free, "lnZ", target)["n"] == 8
+    # held by its prior alone: no transit count helps, and the limit is not zero
+    r["jac_bins"][0] = 0.0
+    dead = fisher.transits_to_target(r, free, "lnZ", target, prior_sigma=prior)
+    assert dead["n"] is None and not dead["reachable"] and np.isnan(dead["sig_inf"])
+
+
+def test_prior_widths_convert_and_refuse():
+    """A uniform range's standard deviation is its width over sqrt(12); C/O takes dex, like metallicity and Kzz."""
+    got = fisher.uniform_prior_sigma({"dlnCO": 2.0, "lnZ": 3.0, "Tint": 660.0, "alpha_cloud": 4.0})
+    want = {"dlnCO": 2.0 * np.log(10), "lnZ": 3.0 * np.log(10), "Tint": 660.0, "alpha_cloud": 4.0}
+    assert got == pytest.approx({n: w / np.sqrt(12) for n, w in want.items()}, rel=1e-12)
+    with pytest.raises(ValueError, match="unknown parameters"):
+        fisher.uniform_prior_sigma({"c_o": 1.0})
+    for bad in (0.0, -1.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="finite and above 0"):
+            fisher.uniform_prior_sigma({"lnZ": bad})
+        with pytest.raises(ValueError, match="finite and above 0"):
+            fisher.mode_forecast(_orthogonal_result(), ["lnZ", "Tirr"], prior_sigma={"lnZ": bad, "Tirr": 1.0})
+    for partial in ({"lnZ": 1.0}, {"lnZ": 1.0, "Tirr": 1.0, "Tint": 1.0}):
+        with pytest.raises(ValueError, match="must name every free parameter"):
+            fisher.mode_forecast(_orthogonal_result(), ["lnZ", "Tirr"], prior_sigma=partial)

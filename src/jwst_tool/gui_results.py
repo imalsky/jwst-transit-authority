@@ -33,6 +33,7 @@ class RunView:
     co_eval: float
     tsig: float
     fisher_names: list
+    prior_sigma: dict
     ok: list
     with_jac: list
     usable_jac: list
@@ -111,6 +112,14 @@ def _model_caveats(model: dict) -> list:
     return caveats
 
 
+def _prior_caveat(widths: dict) -> str:
+    """Say which prior ranges the parameter widths include."""
+    ranges = ", ".join(
+        f"{fisher_mod.PARAM_LABELS[n]} {w:g} {fisher_mod.PRIOR_UNITS[n]}".strip() for n, w in widths.items()
+    )
+    return f"Parameter widths include prior ranges: {ranges}."
+
+
 def result_view() -> RunView:
     """Read the stored run from the session."""
     out = st.session_state["out"]
@@ -148,12 +157,13 @@ def result_view() -> RunView:
         co_eval=co_eval,
         tsig=tsig,
         fisher_names=fisher_names,
+        prior_sigma=fisher_mod.uniform_prior_sigma(meta["prior_widths"]),
         ok=ok,
         with_jac=with_jac,
         usable_jac=usable_jac,
         have_fisher=bool(fisher_names) and "jac" in model,
         fname_base=f"jwst_tool_{slug(meta['planet'])}",
-        caveats=_model_caveats(model),
+        caveats=([_prior_caveat(meta["prior_widths"])] if meta["prior_widths"] else []) + _model_caveats(model),
     )
 
 
@@ -304,13 +314,16 @@ def _constrain_verdict(view: RunView, verdict_slot: Slot) -> bool:
     # excluded from BOTH the per-mode ranking and the combined forecast
     per_mode = {}  # tsig-sigma half-widths, display units
     for r in view.usable_jac:
-        s = fisher_mod.display_sigma(gp, fisher_mod.mode_forecast(r, view.fisher_names)[gp], co_eval=view.co_eval)
+        sig = fisher_mod.mode_forecast(r, view.fisher_names, prior_sigma=view.prior_sigma)
+        s = fisher_mod.display_sigma(gp, sig[gp], co_eval=view.co_eval)
         if np.isfinite(s):
             per_mode[r["mode_key"]] = view.tsig * s
     comb = (
         view.tsig
         * fisher_mod.display_sigma(
-            gp, fisher_mod.combined_forecast(view.usable_jac, view.fisher_names)[gp], co_eval=view.co_eval
+            gp,
+            fisher_mod.combined_forecast(view.usable_jac, view.fisher_names, prior_sigma=view.prior_sigma)[gp],
+            co_eval=view.co_eval,
         )
         if len(view.usable_jac) >= 2
         else np.inf
@@ -349,7 +362,14 @@ def _constrain_verdict(view: RunView, verdict_slot: Slot) -> bool:
             verdict_slot.warning(verdict + f"  Combined modes: ±{comb:.3g}{usp}.")
         else:
             best_r = next(r for r in view.usable_jac if r["mode_key"] == bk)
-            tt = fisher_mod.transits_to_target(best_r, view.fisher_names, gp, target / view.tsig, co_eval=view.co_eval)
+            tt = fisher_mod.transits_to_target(
+                best_r,
+                view.fisher_names,
+                gp,
+                target / view.tsig,
+                co_eval=view.co_eval,
+                prior_sigma=view.prior_sigma,
+            )
             if tt["reachable"]:
                 verdict_slot.warning(verdict + f"  {tt['n']} {view.event}s reach it.")
             elif np.isinf(tt["sig_inf"]):

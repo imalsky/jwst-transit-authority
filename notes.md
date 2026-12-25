@@ -15,7 +15,7 @@ names the code state it was measured on.
   rest as generated; installed `--no-deps` in a fresh env on daw it imports the stack, and its `pip check`
   findings name no jax, numpy or scipy pin [M]). The root env has drifted from the lock (30 other pins differ and
   10 are absent, huggingface_hub and pooch among them), so `make_app_lock.py` cannot regenerate it there.
-  The running Space is v67 on these pins (Space commit 1bfe98a, tool d339aa4): stage RUNNING on that commit, the build
+  The running Space is v67 on these pins (Space commit 1bfe98a, tool d339aa4), without the optional prior ranges: stage RUNNING on that commit, the build
   log's three BUILD_INFO lines name the pinned commits, and `/_stcore/health` answers ok [M]. To roll back to v66,
   upload the Space files of Space commit 045e4f8 again.
 - Cache versions: `model_defs._VERSION` 67, `noise.WORKER_VERSION` 12,
@@ -486,9 +486,16 @@ The closure gate is corr > 0.99 and scale within 15%; the FD self-check is the h
   where it exists. TOI-1130 b's retrieval is close to its priors (C/O 0.77 of the prior's width), and the forecast says
   the same: 0.4 to 0.7 dex on C/O.
   The default pair is too narrow in [M/H] because it holds the T-P profile, Kzz, clouds and S/O fixed. Freeing them
-  overshoots because the tool has no priors: adding the retrieval's prior widths (a uniform prior as a Gaussian of the
+  overshoots without priors: adding the retrieval's prior widths (a uniform prior as a Gaussian of the
   same variance), and nothing else, brings both back to 0.67-1.23 where the C/O row passes. The retrieval's correlated
   errors, reference offset, S/O and mass on top move the [M/H] ratio by at most 0.34 and the C/O ratio by at most 0.29.
+  The tool's optional prior ranges come from this. At their default widths (the widest range the tool accepts,
+  `model_defs.PRIOR_WIDTH_DEFAULT`) and lnR0 free, the nine-parameter forecast is 0.66-1.20 of the posterior in [M/H] and
+  0.71-1.35 in C/O where the C/O row passes [M, `widths5.py`], as good as with the retrieval's own widths (0.69-1.23 and
+  0.67-1.27). lnR0 keeps no prior: a 3 % one makes [M/H] too narrow (0.60-1.10). The priors are off by default (the
+  maintainer decided), and the default pair with priors is no wider than without them.
+  They are inverted in units of the prior (`fisher._invert_with_priors`): adding them to F and using the whitened cutoff
+  read a prior-held direction as unconstrained at 0.01 ppm noise [M].
   An earlier check on two older runs (HD 189733 b, and a WASP-39 b run that stopped early) gave the same pattern:
   default 0.23-0.77, all free 1.22-1.56.
 - Binned scores on the high-R gratings are sound: every analysis bin (R <= 500) is wider

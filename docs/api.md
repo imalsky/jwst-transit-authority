@@ -94,17 +94,18 @@ Method: [forecast_statistics.md](forecast_statistics.md), sections `fisher` and 
 
 | Function | Arguments | Returns |
 |---|---|---|
-| `fisher.mode_forecast(result, free_names, diag=None, conditional=None)` | one `evaluate_mode` result with Jacobians; rows `[free..., lnR0]` | `{name: marginalized sigma}` in internal units: ln for `lnZ`, `dlnCO` and `lnKzz`, the parameter's own unit for the rest. `inf` on a null direction. |
-| `fisher.combined_forecast(results, free_names, diag=None, conditional=None)` | list of results | As above, modes fitted jointly with a shared `lnR0` and one offset per detector segment. |
-| `fisher.transits_to_target(result, free_names, gp, target_display, co_eval=None)` | `target_display` in display units | `dict(n, reachable, sig_inf)`. |
+| `fisher.mode_forecast(result, free_names, diag=None, conditional=None, prior_sigma=None)` | one `evaluate_mode` result with Jacobians; rows `[free..., lnR0]` | `{name: marginalized sigma}` in internal units: ln for `lnZ`, `dlnCO` and `lnKzz`, the parameter's own unit for the rest. `inf` on a null direction. `prior_sigma`, here and below: `{name: sigma}` of a Gaussian prior in the same units, or `None` for no priors. |
+| `fisher.combined_forecast(results, free_names, diag=None, conditional=None, prior_sigma=None)` | list of results | As above, modes fitted jointly with a shared `lnR0` and one offset per detector segment. |
+| `fisher.transits_to_target(result, free_names, gp, target_display, co_eval=None, prior_sigma=None)` | `target_display` in display units | `dict(n, reachable, sig_inf)`. |
+| `fisher.uniform_prior_sigma(widths)` | full width of each prior range, in `fisher.PRIOR_UNITS` | The `prior_sigma` of those uniform ranges: width over sqrt(12), internal units. |
 | `fisher.display_sigma(name, sigma, co_eval=None)` | internal sigma | Display-unit sigma. `dlnCO` needs `co_eval`. |
 | `fisher.format_pm(center, width)`, `fisher.format_co_width(center, sigma_ln)` | | Plain-text strings. |
 | `fisher.param_axis(name)` | | Axis label with unit. |
-| `posteriors.marginalized_posteriors(results, free_names, centers, params=None, co_eval=None)` | `centers`: display units | `dict(kind, label, n_modes, co_eval, sigma_marginalized, sigma_conditional, params)`. |
-| `posteriors.combo_forecast(name, mode_keys, results_by_mode, free_names, co_eval=None)` | | The forecast of one named combination. Saturated modes are excluded and listed. |
+| `posteriors.marginalized_posteriors(results, free_names, centers, params=None, co_eval=None, prior_sigma=None)` | `centers`: display units | `dict(kind, label, n_modes, co_eval, sigma_marginalized, sigma_conditional, params)`. |
+| `posteriors.combo_forecast(name, mode_keys, results_by_mode, free_names, co_eval=None, prior_sigma=None)` | | The forecast of one named combination. Saturated modes are excluded and listed. |
 | `posteriors.gaussian_curve(center, sigma)`, `posteriors.ln_gaussian_curve(center, sigma_ln, bounds=None)` | | `dict(theta, pdf)`. |
 | `posteriors.mock_realization(results, seed)` | `seed`: integer, 0 or more | `dict(kind, label, seed, modes, seed_scheme, numpy_version)`; the draw per mode is N(0, sigma) at the mode's own sigma. |
-| `posteriors.mock_recovery(results, free_names, realization, co_eval=None)` | | The linearized parameter shift for one draw. |
+| `posteriors.mock_recovery(results, free_names, realization, co_eval=None, prior_sigma=None)` | | The linearized parameter shift for one draw. |
 | `posteriors.param_center(name, cpj)` | canonical dict | The input value in display units, or `None`. |
 
 ## Other entry points

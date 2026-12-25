@@ -116,6 +116,7 @@ class Goal:
     marginalize: bool
     do_fisher: bool
     fisher_params: list
+    prior_widths: dict
     jac_method: str
 
 

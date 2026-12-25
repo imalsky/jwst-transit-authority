@@ -321,12 +321,34 @@ def _target_step() -> Target:
     )
 
 
+def _prior_widths(fisher_params: list) -> dict:
+    """Draw the optional prior ranges and return the full width per free parameter, empty when they are off."""
+    if not st.checkbox(
+        "Limit the free parameters to prior ranges",
+        key=K("priors"),
+        help="Adds a prior of the given full width to each parameter, as a retrieval does. Off: no priors.",
+    ):
+        return {}
+    widths = {}
+    for n in fisher_params:
+        unit = fisher_mod.PRIOR_UNITS[n]
+        widths[n] = st.number_input(
+            f"{fisher_mod.PARAM_LABELS[n]} prior width" + (f" ({unit})" if unit else ""),
+            *_W["pw_K" if unit == "K" else "pw"],
+            model_defs.PRIOR_WIDTH_DEFAULT[n],
+            50.0 if unit == "K" else 0.5,
+            key=K(f"pw_{n}"),
+        )
+    return widths
+
+
 def _free_parameter_section(
     goal: str, do_fisher: bool, goal_param: str | None, marginalize: bool, avail_free: list, goal_sfx: str, pic: bool
 ) -> tuple:
     """Draw the differentiation method and free parameters, when the run computes derivatives."""
     # Free-parameter settings render only when the run computes derivatives.
     fisher_params: list = []
+    prior_widths: dict = {}
     jac_method = "fd"
     if goal == "constrain" or do_fisher:
         with st.expander("Differentiation method & free parameters", expanded=(goal == "constrain")):
@@ -386,7 +408,8 @@ def _free_parameter_section(
                         "per free parameter and are much slower than "
                         "automatic differentiation."
                     )
-    return fisher_params, jac_method
+            prior_widths = _prior_widths(fisher_params)
+    return fisher_params, prior_widths, jac_method
 
 
 def _goal_step(atm: Atmosphere) -> Goal:
@@ -452,7 +475,7 @@ def _goal_step(atm: Atmosphere) -> Goal:
                     tgt_lbl, *_W["tgt"], _TARGET_DEFAULT[goal_param], 0.01, key=K(f"tgt_{goal_param}")
                 )
             target_sig = st.number_input("Report Fisher half-width at Nσ", *_W["tsig"], step=0.5, key=K("tsig"))
-    fisher_params, jac_method = _free_parameter_section(
+    fisher_params, prior_widths, jac_method = _free_parameter_section(
         goal, do_fisher, goal_param, marginalize, avail_free, goal_sfx, atm.pic
     )
     return Goal(
@@ -464,6 +487,7 @@ def _goal_step(atm: Atmosphere) -> Goal:
         marginalize=marginalize,
         do_fisher=do_fisher,
         fisher_params=fisher_params,
+        prior_widths=prior_widths,
         jac_method=jac_method,
     )
 

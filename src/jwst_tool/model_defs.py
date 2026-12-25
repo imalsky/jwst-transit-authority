@@ -253,6 +253,20 @@ LOG_GAMMA_RANGE = (-2.0, 0.3)  # Guillot log10 kappa_vis / kappa_IR
 LOG_KAPPA_CLOUD_RANGE = (-7.0, 2.0)  # cloud deck log10 kappa at 3.5 um, cm^2/g
 ALPHA_CLOUD_RANGE = (0.0, 4.0)  # cloud deck power-law slope
 
+# Default full width of each free parameter's optional prior range: the widest range the tool accepts for it (one
+# network or engine may accept less). Units: fisher.PRIOR_UNITS (dex, K, or none).
+PRIOR_WIDTH_DEFAULT = {
+    "lnZ": float(np.log10(MET_RANGE[1] / MET_RANGE[0])),
+    "dlnCO": float(np.log10(CO_MAX_PHOTO_OFF / CO_MIN)),
+    "lnKzz": float(np.log10(KZZ_CONST_RANGE[1] / KZZ_CONST_RANGE[0])),
+    "Tirr": planets.TIRR_RANGE[1] - planets.TIRR_RANGE[0],
+    "Tint": TINT_RANGE[1] - TINT_RANGE[0],
+    "log_kappa": LOG_KAPPA_RANGE[1] - LOG_KAPPA_RANGE[0],
+    "log_gamma": LOG_GAMMA_RANGE[1] - LOG_GAMMA_RANGE[0],
+    "log_kappa_cloud": LOG_KAPPA_CLOUD_RANGE[1] - LOG_KAPPA_CLOUD_RANGE[0],
+    "alpha_cloud": ALPHA_CLOUD_RANGE[1] - ALPHA_CLOUD_RANGE[0],
+}
+
 # tp_mode="file" profile sources.
 TP_FILE_SHIPPED = "shipped"  # the vulcan3 table bundled for the planet
 

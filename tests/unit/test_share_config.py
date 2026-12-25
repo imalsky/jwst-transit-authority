@@ -297,6 +297,27 @@ def test_a_saved_goal_that_leaves_out_marginalize_is_refused():
         share_config.widget_state(share, _key)
 
 
+def test_prior_widths_round_trip_and_an_older_file_turns_them_off():
+    """The saved widths come back with the switch on; a file with none turns it off; a partial or out-of-range set is
+    refused, since the widgets would fill the gap with another run's numbers."""
+
+    def state(**prior):
+        goal = dict(goal="detect", target_mol="SO2", do_fisher=True, fisher_params=["lnZ", "dlnCO"], jac_method="fd")
+        canon = _canon(fisher_params=["lnZ", "dlnCO"])
+        return share_config.widget_state(share_config.build_share(canon, goal={**goal, **prior}, observation={}), _key)
+
+    on = state(prior_widths={"lnZ": 2.5, "dlnCO": 1.0})
+    assert (on[_key("priors")], on[_key("pw_lnZ")], on[_key("pw_dlnCO")]) == (True, 2.5, 1.0)
+    for off in (state(), state(prior_widths={})):
+        assert off[_key("priors")] is False and not any("_pw_" in k for k in off)
+    with pytest.raises(ValueError, match="exactly the parameters this goal fits"):
+        state(prior_widths={"lnZ": 2.5})
+    with pytest.raises(ValueError, match="exactly the parameters this goal fits"):
+        state(prior_widths={"lnZ": 2.5, "dlnCO": 1.0}, do_fisher=False)
+    with pytest.raises(ValueError, match="prior width for lnZ"):
+        state(prior_widths={"lnZ": 0.0, "dlnCO": 1.0})
+
+
 def test_invalid_input_is_refused_before_anything_applies():
     """Fail closed: malformed files, unknown parameters, a missing uploaded
     table, an unsupported format version, and an entry the interface does
